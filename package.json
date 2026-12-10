@@ -14,7 +14,7 @@
     "cli": "bun run apps/api/src/cli.ts",
     "test": "bun test packages/shared apps/api",
     "typecheck": "bun run --cwd packages/shared typecheck && bun run --cwd apps/api typecheck && bun run --cwd apps/web typecheck",
-    "e2e": "bunx playwright test -c e2e/playwright.config.ts"
+    "e2e": "NUXT_TELEMETRY_DISABLED=1 PATH=/Users/louisliu/.nvm/versions/node/v22.23.1/bin:$PATH ./node_modules/.bin/playwright test -c e2e/playwright.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.52.0",
