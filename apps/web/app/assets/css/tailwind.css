@@ -1,0 +1,53 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@layer base {
+  html {
+    font-family: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    background-color: var(--zest-bg);
+    color: var(--zest-fg);
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--zest-bg);
+    color: var(--zest-fg);
+    overflow-x: hidden;
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 壳层固定用于 View Transitions API */
+.zest-shell-sidebar {
+  view-transition-name: app-sidebar;
+}
+
+.zest-shell-topbar {
+  view-transition-name: app-topbar;
+}
+
+.zest-shell-bottom-nav {
+  view-transition-name: app-bottom-nav;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

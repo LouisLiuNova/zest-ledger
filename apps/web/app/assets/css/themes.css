@@ -1,0 +1,295 @@
+/* ==========================================================================
+ * Zest 轻柚 — 4 套视觉风格主题 × 亮/暗双模式 × 收支红绿语义 Token 引擎
+ * ========================================================================== */
+
+:root,
+html[data-style='bento'] {
+  --zest-bg: #FAF7F2;
+  --zest-bg-accent: radial-gradient(circle at 85% 0%, rgba(255, 107, 74, 0.09), transparent 45%),
+    radial-gradient(circle at 10% 90%, rgba(16, 185, 129, 0.07), transparent 40%);
+  --zest-surface: #FFFFFF;
+  --zest-surface-2: #F3EFE8;
+  --zest-surface-glass: rgba(255, 255, 255, 0.92);
+  --zest-fg: #1F1B18;
+  --zest-fg-muted: #665D56;
+  --zest-border: rgba(31, 27, 24, 0.09);
+  --zest-border-width: 1px;
+  --zest-radius-card: 22px;
+  --zest-radius-control: 14px;
+  --zest-radius-pill: 9999px;
+  --zest-shadow-card: 0 8px 24px -10px rgba(31, 27, 24, 0.08), 0 1px 2px rgba(31, 27, 24, 0.04);
+  --zest-shadow-button: 0 4px 12px -4px rgba(255, 107, 74, 0.35);
+  --zest-primary: #FF6B4A;
+  --zest-primary-hover: #F25533;
+  --zest-primary-fg: #FFFFFF;
+  --zest-primary-soft: rgba(255, 107, 74, 0.13);
+  --zest-secondary: #10B981;
+  --zest-secondary-soft: rgba(16, 185, 129, 0.12);
+  --zest-warning: #D97706;
+  --zest-backdrop-blur: 0px;
+  --zest-press-y: 1px;
+  --zest-density-pad: 1.25rem;
+}
+
+html[data-style='bento'].dark {
+  --zest-bg: #151413;
+  --zest-bg-accent: radial-gradient(circle at 85% 0%, rgba(255, 107, 74, 0.14), transparent 42%);
+  --zest-surface: #1F1D1B;
+  --zest-surface-2: #2A2724;
+  --zest-surface-glass: rgba(31, 29, 27, 0.9);
+  --zest-fg: #F5F2ED;
+  --zest-fg-muted: #ADA39A;
+  --zest-border: rgba(255, 255, 255, 0.1);
+  --zest-shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+  --zest-primary: #FF785A;
+  --zest-primary-hover: #FF6340;
+  --zest-primary-soft: rgba(255, 120, 90, 0.18);
+  --zest-secondary: #34D399;
+  --zest-secondary-soft: rgba(52, 211, 153, 0.16);
+}
+
+/* 方案 B：潮玩糖果微立体风 (candy) */
+html[data-style='candy'] {
+  --zest-bg: #FFF9E6;
+  --zest-bg-accent: radial-gradient(circle at 12% 10%, rgba(251, 191, 36, 0.25), transparent 36%),
+    radial-gradient(circle at 88% 85%, rgba(59, 130, 246, 0.14), transparent 40%);
+  --zest-surface: #FFFFFF;
+  --zest-surface-2: #FEF3C7;
+  --zest-surface-glass: rgba(255, 255, 255, 0.96);
+  --zest-fg: #18181B;
+  --zest-fg-muted: #52525B;
+  --zest-border: #18181B;
+  --zest-border-width: 2px;
+  --zest-radius-card: 18px;
+  --zest-radius-control: 14px;
+  --zest-radius-pill: 9999px;
+  --zest-shadow-card: 0 4px 0 0 #18181B;
+  --zest-shadow-button: 0 3px 0 0 #18181B;
+  --zest-primary: #FF4D4F;
+  --zest-primary-hover: #EE3B3D;
+  --zest-primary-fg: #FFFFFF;
+  --zest-primary-soft: #FFE4E6;
+  --zest-secondary: #2563EB;
+  --zest-secondary-soft: #DBEAFE;
+  --zest-warning: #D97706;
+  --zest-backdrop-blur: 0px;
+  --zest-press-y: 3px;
+  --zest-density-pad: 1.15rem;
+}
+
+html[data-style='candy'].dark {
+  --zest-bg: #12131A;
+  --zest-bg-accent: radial-gradient(circle at 15% 10%, rgba(250, 204, 21, 0.14), transparent 35%),
+    radial-gradient(circle at 85% 85%, rgba(56, 189, 248, 0.14), transparent 38%);
+  --zest-surface: #1D1F2A;
+  --zest-surface-2: #282B3A;
+  --zest-surface-glass: rgba(29, 31, 42, 0.96);
+  --zest-fg: #FAFAFA;
+  --zest-fg-muted: #B4B7C5;
+  --zest-border: #E4E4E7;
+  --zest-shadow-card: 0 4px 0 0 #090A0F;
+  --zest-shadow-button: 0 3px 0 0 #090A0F;
+  --zest-primary: #FF6B6B;
+  --zest-primary-hover: #FF5252;
+  --zest-primary-soft: rgba(255, 107, 107, 0.2);
+  --zest-secondary: #60A5FA;
+  --zest-secondary-soft: rgba(96, 165, 250, 0.2);
+}
+
+/* 方案 C：果味通透卡片风 (glass) */
+html[data-style='glass'] {
+  --zest-bg: #F3F0FF;
+  --zest-bg-accent: radial-gradient(circle at 20% 0%, rgba(167, 139, 250, 0.34), transparent 48%),
+    radial-gradient(circle at 90% 18%, rgba(244, 114, 182, 0.24), transparent 44%),
+    radial-gradient(circle at 50% 95%, rgba(56, 189, 248, 0.22), transparent 50%);
+  --zest-surface: rgba(255, 255, 255, 0.72);
+  --zest-surface-2: rgba(255, 255, 255, 0.5);
+  --zest-surface-glass: rgba(255, 255, 255, 0.68);
+  --zest-fg: #1E1B4B;
+  --zest-fg-muted: #5B5584;
+  --zest-border: rgba(255, 255, 255, 0.75);
+  --zest-border-width: 1px;
+  --zest-radius-card: 22px;
+  --zest-radius-control: 16px;
+  --zest-radius-pill: 9999px;
+  --zest-shadow-card: 0 12px 32px -12px rgba(79, 70, 229, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --zest-shadow-button: 0 8px 20px -6px rgba(124, 58, 237, 0.4);
+  --zest-primary: #7C3AED;
+  --zest-primary-hover: #6D28D9;
+  --zest-primary-fg: #FFFFFF;
+  --zest-primary-soft: rgba(124, 58, 237, 0.14);
+  --zest-secondary: #0EA5E9;
+  --zest-secondary-soft: rgba(14, 165, 233, 0.15);
+  --zest-warning: #D97706;
+  --zest-backdrop-blur: 16px;
+  --zest-press-y: 1px;
+  --zest-density-pad: 1.25rem;
+}
+
+html[data-style='glass'].dark {
+  --zest-bg: #0F0E1E;
+  --zest-bg-accent: radial-gradient(circle at 20% 0%, rgba(124, 58, 237, 0.35), transparent 50%),
+    radial-gradient(circle at 85% 20%, rgba(236, 72, 153, 0.22), transparent 45%),
+    radial-gradient(circle at 50% 95%, rgba(14, 165, 233, 0.2), transparent 48%);
+  --zest-surface: rgba(30, 27, 58, 0.68);
+  --zest-surface-2: rgba(46, 42, 82, 0.56);
+  --zest-surface-glass: rgba(24, 22, 48, 0.72);
+  --zest-fg: #F5F3FF;
+  --zest-fg-muted: #B6B1D8;
+  --zest-border: rgba(255, 255, 255, 0.16);
+  --zest-shadow-card: 0 16px 36px -12px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --zest-primary: #A78BFA;
+  --zest-primary-hover: #8B5CF6;
+  --zest-primary-fg: #131129;
+  --zest-primary-soft: rgba(167, 139, 250, 0.22);
+  --zest-secondary: #38BDF8;
+  --zest-secondary-soft: rgba(56, 189, 248, 0.2);
+}
+
+/* 方案 D：高效精密 + 活力点缀 (precision) */
+html[data-style='precision'] {
+  --zest-bg: #F8FAFC;
+  --zest-bg-accent: none;
+  --zest-surface: #FFFFFF;
+  --zest-surface-2: #F1F5F9;
+  --zest-surface-glass: rgba(255, 255, 255, 0.94);
+  --zest-fg: #0F172A;
+  --zest-fg-muted: #475569;
+  --zest-border: #E2E8F0;
+  --zest-border-width: 1px;
+  --zest-radius-card: 12px;
+  --zest-radius-control: 8px;
+  --zest-radius-pill: 8px;
+  --zest-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --zest-shadow-button: 0 1px 2px rgba(79, 70, 229, 0.25);
+  --zest-primary: #4F46E5;
+  --zest-primary-hover: #4338CA;
+  --zest-primary-fg: #FFFFFF;
+  --zest-primary-soft: rgba(79, 70, 229, 0.1);
+  --zest-secondary: #0EA5E9;
+  --zest-secondary-soft: rgba(14, 165, 233, 0.1);
+  --zest-warning: #B45309;
+  --zest-backdrop-blur: 0px;
+  --zest-press-y: 0px;
+  --zest-density-pad: 0.95rem;
+}
+
+html[data-style='precision'].dark {
+  --zest-bg: #0B0F17;
+  --zest-bg-accent: none;
+  --zest-surface: #111827;
+  --zest-surface-2: #1E293B;
+  --zest-surface-glass: rgba(17, 24, 39, 0.94);
+  --zest-fg: #F8FAFC;
+  --zest-fg-muted: #94A3B8;
+  --zest-border: #1E293B;
+  --zest-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --zest-primary: #6366F1;
+  --zest-primary-hover: #818CF8;
+  --zest-primary-soft: rgba(99, 102, 241, 0.18);
+  --zest-secondary: #38BDF8;
+  --zest-secondary-soft: rgba(56, 189, 248, 0.16);
+}
+
+/* 收支语义色切换（红支绿收 / 绿支红收） */
+html[data-expense-scheme='red_expense_green_income'] {
+  --zest-expense: #DC2626;
+  --zest-expense-soft: rgba(220, 38, 38, 0.11);
+  --zest-income: #059669;
+  --zest-income-soft: rgba(5, 150, 105, 0.11);
+}
+
+html[data-expense-scheme='red_expense_green_income'].dark {
+  --zest-expense: #F87171;
+  --zest-expense-soft: rgba(248, 113, 113, 0.18);
+  --zest-income: #34D399;
+  --zest-income-soft: rgba(52, 211, 153, 0.18);
+}
+
+html[data-expense-scheme='green_expense_red_income'] {
+  --zest-expense: #059669;
+  --zest-expense-soft: rgba(5, 150, 105, 0.11);
+  --zest-income: #DC2626;
+  --zest-income-soft: rgba(220, 38, 38, 0.11);
+}
+
+html[data-expense-scheme='green_expense_red_income'].dark {
+  --zest-expense: #34D399;
+  --zest-expense-soft: rgba(52, 211, 153, 0.18);
+  --zest-income: #F87171;
+  --zest-income-soft: rgba(248, 113, 113, 0.18);
+}
+
+/* 默认未显式指定 data-expense-scheme 时回退到 red_expense_green_income */
+html:not([data-expense-scheme]) {
+  --zest-expense: #DC2626;
+  --zest-expense-soft: rgba(220, 38, 38, 0.11);
+  --zest-income: #059669;
+  --zest-income-soft: rgba(5, 150, 105, 0.11);
+}
+
+/* 通用语义表面样式类 */
+.zest-canvas {
+  background-color: var(--zest-bg);
+  background-image: var(--zest-bg-accent);
+  color: var(--zest-fg);
+}
+
+.zest-card {
+  background-color: var(--zest-surface);
+  border: var(--zest-border-width) solid var(--zest-border);
+  border-radius: var(--zest-radius-card);
+  box-shadow: var(--zest-shadow-card);
+  padding: var(--zest-density-pad);
+}
+
+html[data-style='glass'] .zest-glass-surface {
+  backdrop-filter: blur(var(--zest-backdrop-blur));
+  -webkit-backdrop-filter: blur(var(--zest-backdrop-blur));
+}
+
+.zest-control {
+  border-radius: var(--zest-radius-control);
+  border: var(--zest-border-width) solid var(--zest-border);
+}
+
+.zest-btn-primary {
+  background-color: var(--zest-primary);
+  color: var(--zest-primary-fg);
+  border-radius: var(--zest-radius-control);
+  border: var(--zest-border-width) solid transparent;
+  box-shadow: var(--zest-shadow-button);
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease, box-shadow 120ms ease;
+}
+
+html[data-style='candy'] .zest-btn-primary {
+  border-color: var(--zest-border);
+}
+
+.zest-btn-primary:hover:not(:disabled) {
+  background-color: var(--zest-primary-hover);
+}
+
+.zest-btn-primary:active:not(:disabled) {
+  transform: translateY(var(--zest-press-y));
+}
+
+.zest-keypad-btn {
+  border-radius: var(--zest-radius-control);
+  border: var(--zest-border-width) solid var(--zest-border);
+  background-color: var(--zest-surface);
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease, box-shadow 110ms ease;
+}
+
+html[data-style='candy'] .zest-keypad-btn {
+  box-shadow: 0 3px 0 0 var(--zest-border);
+}
+
+.zest-keypad-btn:active:not(:disabled) {
+  transform: translateY(var(--zest-press-y)) scale(0.97);
+}
+
+html[data-style='candy'] .zest-keypad-btn:active:not(:disabled) {
+  box-shadow: 0 0 0 0 var(--zest-border);
+  transform: translateY(3px);
+}

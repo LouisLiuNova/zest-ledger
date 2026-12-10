@@ -1,0 +1,135 @@
+import tailwindcss from '@tailwindcss/vite';
+
+const apiTarget = process.env.ZEST_API_TARGET || 'http://127.0.0.1:3000';
+
+export default defineNuxtConfig({
+  compatibilityDate: '2025-05-01',
+  future: {
+    compatibilityVersion: 4,
+  },
+  ssr: false,
+  devtools: { enabled: false },
+
+  modules: ['@vite-pwa/nuxt'],
+
+  css: ['~/assets/css/tailwind.css', '~/assets/css/themes.css'],
+
+  vite: {
+    plugins: [tailwindcss()],
+    server: {
+      proxy: {
+        '/api': {
+          target: apiTarget,
+          changeOrigin: false,
+          xfwd: true,
+        },
+        '/healthz': {
+          target: apiTarget,
+          changeOrigin: false,
+          xfwd: true,
+        },
+      },
+    },
+  },
+
+  experimental: {
+    viewTransition: true,
+  },
+
+  app: {
+    head: {
+      title: 'Zest 轻柚',
+      htmlAttrs: {
+        lang: 'zh-CN',
+        'data-style': 'bento',
+      },
+      meta: [
+        { charset: 'utf-8' },
+        {
+          name: 'viewport',
+          content:
+            'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover',
+        },
+        { name: 'theme-color', content: '#FF6B4A' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
+        { name: 'apple-mobile-web-app-title', content: 'Zest' },
+      ],
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      ],
+    },
+  },
+
+  pwa: {
+    registerType: 'prompt',
+    manifest: {
+      name: 'Zest 轻柚',
+      short_name: 'Zest',
+      description: '个人私有部署现代极速记账应用',
+      theme_color: '#FF6B4A',
+      background_color: '#FFFDF9',
+      display: 'standalone',
+      orientation: 'portrait',
+      start_url: '/',
+      scope: '/',
+      lang: 'zh-CN',
+      icons: [
+        {
+          src: '/icon-192.png',
+          sizes: '192x192',
+          type: 'image/png',
+        },
+        {
+          src: '/icon-512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'any maskable',
+        },
+      ],
+      shortcuts: [
+        {
+          name: '记一笔',
+          short_name: '记一笔',
+          description: '打开拇指极速记账面板',
+          url: '/?quickAdd=1',
+          icons: [{ src: '/icon-192.png', sizes: '192x192' }],
+        },
+        {
+          name: '流水明细',
+          short_name: '流水',
+          description: '查看收支流水与月历账单',
+          url: '/transactions',
+          icons: [{ src: '/icon-192.png', sizes: '192x192' }],
+        },
+        {
+          name: '消费统计',
+          short_name: '统计',
+          description: '查看净资产与消费分析图表',
+          url: '/analytics',
+          icons: [{ src: '/icon-192.png', sizes: '192x192' }],
+        },
+      ],
+    },
+    workbox: {
+      navigateFallback: '/index.html',
+      globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+      runtimeCaching: [
+        {
+          urlPattern: /^\/api\/.*/i,
+          handler: 'NetworkOnly',
+        },
+        {
+          urlPattern: /^\/healthz$/i,
+          handler: 'NetworkOnly',
+        },
+      ],
+    },
+  },
+
+  typescript: {
+    strict: true,
+    typeCheck: false,
+  },
+});

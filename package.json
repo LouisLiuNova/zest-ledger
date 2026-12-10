@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "dev": "bun run scripts/dev.ts",
-    "build:web": "bun run --cwd apps/web generate",
+    "build:web": "NUXT_TELEMETRY_DISABLED=1 PATH=/Users/louisliu/.nvm/versions/node/v22.23.1/bin:$PATH ./apps/web/node_modules/.bin/nuxt generate apps/web",
     "start": "NODE_ENV=production bun run apps/api/src/index.ts",
     "cli": "bun run apps/api/src/cli.ts",
     "test": "bun test packages/shared apps/api",
