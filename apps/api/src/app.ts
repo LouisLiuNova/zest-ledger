@@ -13,6 +13,8 @@ import { createHealthRouter } from './routes/health.js';
 import { createPreferencesRouter } from './routes/preferences.js';
 import { registerStaticRoutes } from './routes/static.js';
 import { createTagsRouter } from './routes/tags.js';
+import { createTemplatesRouter } from './routes/templates.js';
+import { createTransactionsRouter } from './routes/transactions.js';
 import type { AppBindings, AppDeps, SchedulerStatus } from './types.js';
 import { AppError } from './utils/errors.js';
 
@@ -107,6 +109,8 @@ export function createApp(options: CreateAppOptions): OpenAPIHono<AppBindings> {
   app.route('/api/v1/categories', createCategoriesRouter(deps));
   app.route('/api/v1/tags', createTagsRouter(deps));
   app.route('/api/v1/preferences', createPreferencesRouter(deps));
+  app.route('/api/v1/transactions', createTransactionsRouter(deps));
+  app.route('/api/v1/templates', createTemplatesRouter(deps));
 
   // OpenAPI 3.1 规范文档
   app.doc('/api/v1/openapi.json', {

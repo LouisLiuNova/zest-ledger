@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import { evaluateExpressionToYuanString, hasPendingOperator } from '@zest/shared';
+import { Check, Delete, PlusCircle } from 'lucide-vue-next';
+
+const props = defineProps<{
+  expression: string;
+  submitting?: boolean;
+  isEditing?: boolean;
+  hasError?: boolean;
+}>();
+
+const emit = defineEmits<{
+  'update:expression': [value: string];
+  submit: [keepOpen: boolean];
+}>();
+
+const hasOperator = computed(() => hasPendingOperator(props.expression));
+
+function appendToken(token: string) {
+  const cur = props.expression;
+  if (token === '.') {
+    // 当前数字段已有小数点则忽略
+    const parts = cur.split(/[+\-×÷*/]/);
+    const lastPart = parts[parts.length - 1] ?? '';
+    if (lastPart.includes('.')) return;
+    emit('update:expression', (cur || '0') + '.');
+    return;
+  }
+
+  if (['+', '-', '×', '÷'].includes(token)) {
+    if (!cur) return;
+    if (/[+\-×÷*/]$/.test(cur)) {
+      emit('update:expression', cur.slice(0, -1) + token);
+      return;
+    }
+    emit('update:expression', cur + token);
+    return;
+  }
+
+  emit('update:expression', cur + token);
+}
+
+function backspace() {
+  if (!props.expression) return;
+  emit('update:expression', props.expression.slice(0, -1));
+}
+
+function clearAll() {
+  emit('update:expression', '');
+}
+
+function handleMainAction(keepOpen = false) {
+  if (hasOperator.value) {
+    try {
+      const evaluated = evaluateExpressionToYuanString(props.expression);
+      emit('update:expression', evaluated);
+    } catch {
+      // 交由父组件提交校验提示错误
+      emit('submit', keepOpen);
+    }
+    return;
+  }
+  emit('submit', keepOpen);
+}
+</script>
+
+<template>
+  <div class="grid grid-cols-4 gap-2 select-none" data-testid="calculator-keypad">
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('7')">7</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('8')">8</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('9')">9</button>
+    <button
+      type="button"
+      class="zest-keypad-btn min-h-[46px] flex items-center justify-center text-[var(--zest-fg-muted)] cursor-pointer"
+      aria-label="退格"
+      data-testid="key-backspace"
+      @click="backspace"
+      @dblclick="clearAll"
+    >
+      <Delete class="w-5 h-5" />
+    </button>
+
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('4')">4</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('5')">5</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('6')">6</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-lg font-bold text-[var(--zest-primary)] cursor-pointer" data-testid="key-plus" @click="appendToken('+')">+</button>
+
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('1')">1</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('2')">2</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('3')">3</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-lg font-bold text-[var(--zest-primary)] cursor-pointer" data-testid="key-minus" @click="appendToken('-')">-</button>
+
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('.')">.</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('0')">0</button>
+    <div class="grid grid-cols-2 gap-1.5">
+      <button type="button" class="zest-keypad-btn min-h-[46px] text-sm font-bold text-[var(--zest-fg-muted)] cursor-pointer" @click="appendToken('×')">×</button>
+      <button type="button" class="zest-keypad-btn min-h-[46px] text-sm font-bold text-[var(--zest-fg-muted)] cursor-pointer" @click="appendToken('÷')">÷</button>
+    </div>
+
+    <div class="flex gap-1.5">
+      <button
+        v-if="!isEditing && !hasOperator"
+        type="button"
+        title="保存并再记一笔"
+        class="zest-keypad-btn min-h-[46px] px-2.5 flex items-center justify-center text-[var(--zest-primary)] cursor-pointer"
+        :disabled="submitting"
+        data-testid="quick-add-save-next"
+        @click="handleMainAction(true)"
+      >
+        <PlusCircle class="w-4 h-4" />
+      </button>
+      <button
+        type="button"
+        class="flex-1 zest-btn-primary min-h-[46px] px-2 font-bold text-sm flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+        :disabled="submitting"
+        data-testid="quick-add-submit"
+        @click="handleMainAction(false)"
+      >
+        <template v-if="submitting">保存中</template>
+        <template v-else-if="hasOperator">=</template>
+        <template v-else-if="hasError">重试</template>
+        <template v-else>
+          <Check class="w-4 h-4" />
+          <span>{{ isEditing ? '保存' : '记一笔' }}</span>
+        </template>
+      </button>
+    </div>
+  </div>
+</template>

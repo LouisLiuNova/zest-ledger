@@ -1,0 +1,183 @@
+import { getTodayBizDate, fenToInputString } from '@zest/shared';
+import type { TemplateItem } from './useLedgerData';
+
+export interface QuickAddDraft {
+  editingId: string | null;
+  clientRequestId: string;
+  type: 'expense' | 'income' | 'transfer';
+  expression: string;
+  feeExpression: string;
+  accountId: string;
+  targetAccountId: string;
+  categoryId: string;
+  bizDate: string;
+  note: string;
+  tagIds: string[];
+}
+
+export interface QuickAddPreset {
+  editingId?: string;
+  type?: 'expense' | 'income' | 'transfer';
+  amountFen?: number;
+  feeFen?: number;
+  accountId?: string;
+  targetAccountId?: string;
+  categoryId?: string | null;
+  bizDate?: string;
+  note?: string;
+  tagIds?: string[];
+}
+
+function newRequestId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return `req_${crypto.randomUUID().replace(/-/g, '')}`;
+  }
+  return `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function useQuickAdd() {
+  const { accounts, categories, loadCatalog } = useLedgerData();
+
+  const isOpen = useState<boolean>('zest-quick-add-open', () => false);
+  const submitting = useState<boolean>('zest-quick-add-submitting', () => false);
+  const errorMsg = useState<string>('zest-quick-add-error', () => '');
+  const recentCategoryIds = useState<string[]>('zest-recent-cats', () => []);
+
+  const draft = useState<QuickAddDraft>('zest-quick-add-draft', () => ({
+    editingId: null,
+    clientRequestId: newRequestId(),
+    type: 'expense',
+    expression: '',
+    feeExpression: '',
+    accountId: '',
+    targetAccountId: '',
+    categoryId: '',
+    bizDate: getTodayBizDate(),
+    note: '',
+    tagIds: [],
+  }));
+
+  function hydrateRecentCats() {
+    if (!import.meta.client) return;
+    try {
+      const raw = localStorage.getItem('zest:recent_categories');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) recentCategoryIds.value = parsed.map(String);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  function recordCategoryUse(catId: string) {
+    if (!catId) return;
+    const next = [catId, ...recentCategoryIds.value.filter((c) => c !== catId)].slice(0, 12);
+    recentCategoryIds.value = next;
+    if (import.meta.client) {
+      try {
+        localStorage.setItem('zest:recent_categories', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  function pickDefaultAccountAndCategory(type: 'expense' | 'income' | 'transfer') {
+    const activeAccounts = accounts.value.filter((a) => !a.isArchived);
+    if (!draft.value.accountId || !activeAccounts.some((a) => a.id === draft.value.accountId)) {
+      draft.value.accountId = activeAccounts[0]?.id ?? '';
+    }
+    if (type === 'transfer') {
+      if (
+        !draft.value.targetAccountId ||
+        draft.value.targetAccountId === draft.value.accountId ||
+        !activeAccounts.some((a) => a.id === draft.value.targetAccountId)
+      ) {
+        draft.value.targetAccountId =
+          activeAccounts.find((a) => a.id !== draft.value.accountId)?.id ?? '';
+      }
+      draft.value.categoryId = '';
+    } else {
+      const matchingCats = categories.value.filter(
+        (c) => !c.isArchived && c.type === type,
+      );
+      if (!matchingCats.some((c) => c.id === draft.value.categoryId)) {
+        const preferred =
+          matchingCats.find((c) => recentCategoryIds.value.includes(c.id)) ??
+          matchingCats.find((c) => !c.parentId) ??
+          matchingCats[0];
+        draft.value.categoryId = preferred?.id ?? '';
+      }
+    }
+  }
+
+  async function openQuickAdd(preset?: QuickAddPreset) {
+    hydrateRecentCats();
+    if (accounts.value.length === 0 || categories.value.length === 0) {
+      await loadCatalog().catch(() => {});
+    }
+
+    errorMsg.value = '';
+    const nextType = preset?.type ?? 'expense';
+    draft.value = {
+      editingId: preset?.editingId ?? null,
+      clientRequestId: newRequestId(),
+      type: nextType,
+      expression: preset?.amountFen ? fenToInputString(preset.amountFen) : '',
+      feeExpression: preset?.feeFen ? fenToInputString(preset.feeFen) : '',
+      accountId: preset?.accountId ?? '',
+      targetAccountId: preset?.targetAccountId ?? '',
+      categoryId: preset?.categoryId ?? '',
+      bizDate: preset?.bizDate ?? getTodayBizDate(),
+      note: preset?.note ?? '',
+      tagIds: preset?.tagIds ? [...preset.tagIds] : [],
+    };
+    pickDefaultAccountAndCategory(nextType);
+    isOpen.value = true;
+  }
+
+  function applyTemplate(tpl: TemplateItem) {
+    draft.value.type = tpl.type;
+    if (tpl.amount) draft.value.expression = fenToInputString(tpl.amount);
+    if (tpl.feeAmount) draft.value.feeExpression = fenToInputString(tpl.feeAmount);
+    if (tpl.accountId) draft.value.accountId = tpl.accountId;
+    if (tpl.targetAccountId) draft.value.targetAccountId = tpl.targetAccountId;
+    if (tpl.categoryId) draft.value.categoryId = tpl.categoryId;
+    if (tpl.note) draft.value.note = tpl.note;
+    draft.value.tagIds = [...tpl.tagIds];
+    pickDefaultAccountAndCategory(tpl.type);
+  }
+
+  function resetForNextEntry() {
+    draft.value = {
+      ...draft.value,
+      editingId: null,
+      clientRequestId: newRequestId(),
+      expression: '',
+      feeExpression: '',
+      note: '',
+      tagIds: [],
+    };
+    errorMsg.value = '';
+  }
+
+  function closeQuickAdd() {
+    isOpen.value = false;
+    errorMsg.value = '';
+  }
+
+  return {
+    isOpen,
+    submitting,
+    errorMsg,
+    draft,
+    recentCategoryIds,
+    openQuickAdd,
+    applyTemplate,
+    resetForNextEntry,
+    closeQuickAdd,
+    pickDefaultAccountAndCategory,
+    recordCategoryUse,
+  };
+}

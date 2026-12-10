@@ -12,6 +12,8 @@ onMounted(() => {
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>
+  <LedgerQuickAddPanel />
+  <CommonSpotlightSearch />
   <CommonPwaUpdatePrompt />
   <UiToastContainer />
 </template>
