@@ -1,4 +1,4 @@
-import { addMonthsToYearMonth, bizDateToUtcMs, getCurrentYearMonth, getTodayBizDate } from '@zest/shared';
+import { addMonthsToYearMonth, bizDateToUtcMs, getCurrentYearMonth, getTodayBizDate } from '../packages/shared/src/index.js';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { loadConfig } from '../apps/api/src/config.js';
