@@ -377,9 +377,9 @@ onMounted(async () => {
       </div>
     </template>
 
-    <!-- 月历视图占位，将在 Step 8 接入原生 CalendarLedgerView 组件 -->
-    <UiCard v-else glass class="py-8 text-center text-xs text-[var(--zest-fg-muted)]">
-      月历账单视图将在统计视图阶段接入联动组件。
+    <!-- 03. 原生月历账单视图 -->
+    <UiCard v-else glass>
+      <ChartsCalendarLedgerView :month="selectedMonth" :account-id="filterAccountId" />
     </UiCard>
   </div>
 </template>
