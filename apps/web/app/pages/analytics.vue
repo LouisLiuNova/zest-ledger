@@ -110,7 +110,7 @@ onMounted(async () => {
     </div>
 
     <!-- 分区导航 -->
-    <div class="flex p-1 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)] w-full sm:w-fit">
+    <div class="flex flex-wrap gap-1 p-1 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)] w-full sm:w-fit">
       <button
         v-for="tab in ([
           { id: 'structure', label: '消费结构 (01 · 06)' },
@@ -120,7 +120,7 @@ onMounted(async () => {
         :key="tab.id"
         type="button"
         :data-testid="`analytics-tab-${tab.id}`"
-        class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-[10px] text-xs font-semibold cursor-pointer whitespace-nowrap"
+        class="flex-1 sm:flex-none px-2.5 sm:px-3.5 py-1.5 rounded-[10px] text-xs font-semibold cursor-pointer text-center"
         :class="activeSection === tab.id ? 'bg-[var(--zest-surface)] shadow-sm' : 'text-[var(--zest-fg-muted)]'"
         @click="activeSection = tab.id"
       >

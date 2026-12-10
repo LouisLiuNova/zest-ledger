@@ -1,14 +1,20 @@
 <script setup lang="ts">
-defineProps<{
-  glass?: boolean;
-  padded?: boolean;
-}>();
+withDefaults(
+  defineProps<{
+    glass?: boolean;
+    padded?: boolean;
+  }>(),
+  {
+    glass: false,
+    padded: true,
+  },
+);
 </script>
 
 <template>
   <section
     class="zest-card transition-all duration-200"
-    :class="[glass ? 'zest-glass-surface' : '', padded === false ? '!p-0' : '']"
+    :class="[glass ? 'zest-glass-surface' : '', !padded ? '!p-0' : '']"
   >
     <slot />
   </section>

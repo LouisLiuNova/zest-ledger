@@ -19,7 +19,6 @@ const hasOperator = computed(() => hasPendingOperator(props.expression));
 function appendToken(token: string) {
   const cur = props.expression;
   if (token === '.') {
-    // 当前数字段已有小数点则忽略
     const parts = cur.split(/[+\-×÷*/]/);
     const lastPart = parts[parts.length - 1] ?? '';
     if (lastPart.includes('.')) return;
@@ -55,7 +54,6 @@ function handleMainAction(keepOpen = false) {
       const evaluated = evaluateExpressionToYuanString(props.expression);
       emit('update:expression', evaluated);
     } catch {
-      // 交由父组件提交校验提示错误
       emit('submit', keepOpen);
     }
     return;
@@ -92,36 +90,35 @@ function handleMainAction(keepOpen = false) {
 
     <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('.')">.</button>
     <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('0')">0</button>
-    <div class="grid grid-cols-2 gap-1.5">
-      <button type="button" class="zest-keypad-btn min-h-[46px] text-sm font-bold text-[var(--zest-fg-muted)] cursor-pointer" @click="appendToken('×')">×</button>
-      <button type="button" class="zest-keypad-btn min-h-[46px] text-sm font-bold text-[var(--zest-fg-muted)] cursor-pointer" @click="appendToken('÷')">÷</button>
-    </div>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold text-[var(--zest-fg-muted)] cursor-pointer" @click="appendToken('×')">×</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold text-[var(--zest-fg-muted)] cursor-pointer" @click="appendToken('÷')">÷</button>
 
-    <div class="flex gap-1.5">
+    <div class="col-span-4 flex gap-2 pt-0.5">
       <button
         v-if="!isEditing && !hasOperator"
         type="button"
         title="保存并再记一笔"
-        class="zest-keypad-btn min-h-[46px] px-2.5 flex items-center justify-center text-[var(--zest-primary)] cursor-pointer"
+        class="zest-keypad-btn min-h-[46px] px-3.5 flex items-center justify-center gap-1.5 text-xs font-semibold text-[var(--zest-primary)] cursor-pointer whitespace-nowrap"
         :disabled="submitting"
         data-testid="quick-add-save-next"
         @click="handleMainAction(true)"
       >
         <PlusCircle class="w-4 h-4" />
+        <span>再记一笔</span>
       </button>
       <button
         type="button"
-        class="flex-1 zest-btn-primary min-h-[46px] px-2 font-bold text-sm flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+        class="flex-1 zest-btn-primary min-h-[46px] px-4 font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
         :disabled="submitting"
         data-testid="quick-add-submit"
         @click="handleMainAction(false)"
       >
-        <template v-if="submitting">保存中</template>
+        <template v-if="submitting">保存中...</template>
         <template v-else-if="hasOperator">=</template>
         <template v-else-if="hasError">重试</template>
         <template v-else>
           <Check class="w-4 h-4" />
-          <span>{{ isEditing ? '保存' : '记一笔' }}</span>
+          <span>{{ isEditing ? '保存修改' : '记一笔' }}</span>
         </template>
       </button>
     </div>

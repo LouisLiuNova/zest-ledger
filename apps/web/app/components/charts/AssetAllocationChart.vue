@@ -30,18 +30,34 @@ const option = computed<EChartsCoreOption | null>(() => {
         roam: false,
         nodeClick: false,
         breadcrumb: { show: false },
+        top: 6,
+        bottom: 6,
+        left: 4,
+        right: 4,
         label: {
           show: true,
           formatter: (p: { name: string; value: number }) =>
             masked.value ? `${p.name}` : `${p.name}\n¥${formatFenToYuan(p.value ?? 0)}`,
         },
-        upperLabel: {
-          show: true,
-          height: 22,
-          fontSize: 11,
-          fontWeight: 'bold',
-        },
-        itemStyle: { borderColor: '#fff', borderWidth: 2, gapWidth: 2 },
+        levels: [
+          {
+            upperLabel: { show: false },
+            itemStyle: { borderColor: 'transparent', borderWidth: 0, gapWidth: 4 },
+          },
+          {
+            upperLabel: {
+              show: true,
+              height: 24,
+              fontSize: 11,
+              fontWeight: 'bold',
+              padding: [2, 6],
+            },
+            itemStyle: { borderColor: '#fff', borderWidth: 2, gapWidth: 3 },
+          },
+          {
+            itemStyle: { borderColor: 'rgba(255,255,255,0.8)', borderWidth: 1, gapWidth: 2 },
+          },
+        ],
         data: props.data.tree.map((grp) => ({
           name: grp.name,
           value: grp.value,
