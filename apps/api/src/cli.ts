@@ -6,6 +6,8 @@ import {
   resetAdminPasswordCli,
   revokeAllSessions,
 } from './services/auth.service.js';
+import { createHotBackup } from './services/backup.service.js';
+import { verifyLedgerBalanceConservation } from './services/verify.service.js';
 
 function getFlagValue(args: string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
@@ -62,9 +64,30 @@ async function main() {
         break;
       }
 
+      case 'backup': {
+        const target = rest[0] || `./data/backup-zest-${Date.now()}.sqlite3`;
+        const res = createHotBackup(dbCtx, target);
+        console.log(`[cli] 在线热备份完成: ${res.targetPath} (${res.sizeBytes} bytes)`);
+        break;
+      }
+
+      case 'verify-ledger': {
+        const res = verifyLedgerBalanceConservation(dbCtx);
+        if (!res.ok) {
+          console.error('[cli] 余额守恒核对失败！发现不一致账户：');
+          console.error(JSON.stringify(res.mismatches, null, 2));
+          process.exitCode = 1;
+        } else {
+          console.log(
+            `[cli] 余额守恒核对通过：共核验 ${res.checkedAccounts} 个账户、${res.checkedTransactions} 笔流水，差异为 0。`,
+          );
+        }
+        break;
+      }
+
       default: {
         console.error(
-          '用法: bun run cli <init-admin|reset-password|revoke-sessions> [--password <pwd>]',
+          '用法: bun run cli <init-admin|reset-password|revoke-sessions|backup|verify-ledger>',
         );
         process.exitCode = 1;
       }
