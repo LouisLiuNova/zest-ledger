@@ -63,12 +63,12 @@ export function useAuth() {
     }
   }
 
-  async function login(username: string, password: string) {
+  async function login(password: string) {
     const res = await api.post<{
       authenticated: true;
       admin: { id: string; username: string };
       csrfToken: string;
-    }>('/api/v1/auth/login', { username, password });
+    }>('/api/v1/auth/login', { password });
 
     api.csrfToken.value = res.csrfToken;
     authState.value = {

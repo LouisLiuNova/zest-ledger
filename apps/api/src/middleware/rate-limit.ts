@@ -61,7 +61,7 @@ export function loginRateLimitMiddleware(
 
     await next();
 
-    if (c.res.status === 401) {
+    if (c.res.status === 401 || c.res.status === 503) {
       limiter.recordFailure(ip);
     } else if (c.res.status === 200) {
       limiter.reset(ip);

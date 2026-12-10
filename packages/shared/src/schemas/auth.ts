@@ -7,7 +7,7 @@ import {
 
 export const LoginSchema = z.object({
   username: z.string().trim().min(1).max(64).default('admin'),
-  password: z.string().min(1).max(256),
+  password: z.string().min(1, '请输入管理员口令').max(256),
 });
 
 export const ChangePasswordSchema = z.object({

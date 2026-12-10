@@ -13,6 +13,18 @@ export class ApiError extends Error {
 
 export function useApiClient() {
   const csrfToken = useState<string>('zest-csrf-token', () => '');
+  const authState = useState<{
+    checked: boolean;
+    authenticated: boolean;
+    initialized: boolean;
+    username: string;
+  }>('zest-auth-state', () => ({
+    checked: false,
+    authenticated: false,
+    initialized: true,
+    username: 'admin',
+  }));
+  const router = useRouter();
 
   async function request<T>(
     path: string,
@@ -56,6 +68,29 @@ export function useApiClient() {
     if (!res.ok) {
       const code = data?.error?.code || `HTTP_${res.status}`;
       const message = data?.error?.message || `请求失败 (${res.status})`;
+      if (
+        res.status === 401 &&
+        import.meta.client &&
+        path !== '/api/v1/auth/me' &&
+        path !== '/api/v1/auth/login'
+      ) {
+        csrfToken.value = '';
+        authState.value = {
+          checked: true,
+          authenticated: false,
+          initialized: true,
+          username: 'admin',
+        };
+        if (router.currentRoute.value.path !== '/login') {
+          await navigateTo({
+            path: '/login',
+            query:
+              router.currentRoute.value.fullPath !== '/'
+                ? { redirect: router.currentRoute.value.fullPath }
+                : undefined,
+          });
+        }
+      }
       throw new ApiError(res.status, code, message, data?.error?.details);
     }
 

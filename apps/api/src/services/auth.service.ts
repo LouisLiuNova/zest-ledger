@@ -109,28 +109,38 @@ export async function initAdminAccount(
 export async function authenticateAndCreateSession(
   dbCtx: DbContext,
   config: AppConfig,
-  params: { username: string; password: string; userAgent: string },
+  params: { username?: string; password: string; userAgent: string },
 ): Promise<{
   sessionToken: string;
   csrfToken: string;
   expiresAt: number;
   admin: { id: string; username: string };
 }> {
+  const anyAdmin = dbCtx.db.select({ id: admins.id }).from(admins).limit(1).get();
+  if (!anyAdmin) {
+    throw new AppError(
+      503,
+      ERROR_CODES.ADMIN_NOT_INITIALIZED,
+      '尚未初始化管理员口令，请先在服务端执行 bun run cli init-admin',
+    );
+  }
+
+  const targetUsername = params.username?.trim() || 'admin';
   const admin = dbCtx.db
     .select()
     .from(admins)
-    .where(eq(admins.username, params.username))
+    .where(eq(admins.username, targetUsername))
     .get();
 
   if (!admin) {
     // 恒定时间假校验，防止用户枚举时序差
     await hashPassword('dummy-timing-guard-password');
-    throw unauthorized('用户名或密码错误');
+    throw unauthorized('管理员口令错误');
   }
 
   const valid = await verifyPassword(params.password, admin.passwordHash);
   if (!valid) {
-    throw unauthorized('用户名或密码错误');
+    throw unauthorized('管理员口令错误');
   }
 
   const now = Date.now();

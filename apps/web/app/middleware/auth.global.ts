@@ -14,6 +14,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   if (authState.value.authenticated && isLoginRoute) {
-    return navigateTo('/');
+    const r = to.query.redirect;
+    const target = typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') ? r : '/';
+    return navigateTo(target);
   }
 });

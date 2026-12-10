@@ -5,8 +5,19 @@ const PASSWORD = 'E2ETestPassword!2026';
 async function login(page: Page) {
   await page.goto('/');
   await expect(page).toHaveURL(/\/login/);
-  await page.locator('#login-password').fill(PASSWORD);
-  await page.getByRole('button', { name: '解锁进入账本' }).click();
+  await expect(page.locator('input[autocomplete="username"]')).toHaveCount(0);
+
+  const passwordInput = page.getByTestId('login-password');
+  const submitBtn = page.getByTestId('login-submit');
+  await expect(submitBtn).toBeDisabled();
+
+  await passwordInput.fill('wrong-password');
+  await expect(submitBtn).toBeEnabled();
+  await submitBtn.click();
+  await expect(page.getByTestId('login-error')).toContainText('管理员口令错误');
+
+  await passwordInput.fill(PASSWORD);
+  await submitBtn.click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId('kpi-income')).toBeVisible();
 }

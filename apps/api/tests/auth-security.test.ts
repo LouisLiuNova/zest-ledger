@@ -175,4 +175,66 @@ describe('Single-admin authentication & security guards', () => {
 
     dbCtx.close();
   });
+
+  test('supports password-only single-user login, returns 管理员口令错误 on mismatch, and 503 when uninitialized', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zest-auth-uninit-'));
+    tmpDirs.push(dir);
+    const dbPath = path.join(dir, 'zest.sqlite3');
+    const config = loadConfig({
+      NODE_ENV: 'test',
+      ZEST_DB_PATH: dbPath,
+      ZEST_PUBLIC_ORIGIN: 'https://ledger.example.com',
+      ZEST_COOKIE_SECURE: 'true',
+      ZEST_TRUST_PROXY: 'true',
+      ZEST_LOG_LEVEL: 'silent',
+    });
+    const dbCtx = createDb(dbPath);
+    runMigrations(dbCtx);
+    const app = createApp({ config, dbCtx });
+
+    const uninitRes = await app.request('/api/v1/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://ledger.example.com',
+        'X-Real-IP': '203.0.113.50',
+      },
+      body: JSON.stringify({ password: 'SomePassword!2026' }),
+    });
+    expect(uninitRes.status).toBe(503);
+    const uninitJson = (await uninitRes.json()) as { error: { code: string; message: string } };
+    expect(uninitJson.error.code).toBe('ADMIN_NOT_INITIALIZED');
+
+    const initRes = await initAdminAccount(dbCtx, { password: 'SuperStrongPassword!2026' });
+
+    const badPwdRes = await app.request('/api/v1/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://ledger.example.com',
+        'X-Real-IP': '203.0.113.51',
+      },
+      body: JSON.stringify({ password: 'wrong-password' }),
+    });
+    expect(badPwdRes.status).toBe(401);
+    const badPwdJson = (await badPwdRes.json()) as { error: { message: string } };
+    expect(badPwdJson.error.message).toBe('管理员口令错误');
+
+    const okRes = await app.request('/api/v1/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://ledger.example.com',
+        'X-Real-IP': '203.0.113.51',
+      },
+      body: JSON.stringify({ password: initRes.password }),
+    });
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get('set-cookie')).toContain('__Host-zest_session=');
+    const okJson = (await okRes.json()) as { authenticated: boolean; csrfToken: string };
+    expect(okJson.authenticated).toBe(true);
+    expect(okJson.csrfToken.length).toBeGreaterThan(16);
+
+    dbCtx.close();
+  });
 });

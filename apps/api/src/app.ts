@@ -75,7 +75,7 @@ export function createApp(options: CreateAppOptions): OpenAPIHono<AppBindings> {
             details: err.details,
           },
         },
-        err.status as 400 | 401 | 403 | 404 | 409 | 429 | 500,
+        err.status as 400 | 401 | 403 | 404 | 409 | 429 | 500 | 503,
       );
     }
 

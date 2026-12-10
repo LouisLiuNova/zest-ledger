@@ -1,33 +1,30 @@
 <script setup lang="ts">
-import { Lock, ShieldAlert } from 'lucide-vue-next';
-
 definePageMeta({
   layout: 'auth',
 });
 
 const route = useRoute();
 const { authState, login } = useAuth();
-const { pushToast } = useToast();
 
-const username = ref('admin');
 const password = ref('');
 const loading = ref(false);
-const errorMsg = ref('');
+const errorMessage = ref<string | null>(null);
 
-async function handleSubmit() {
-  errorMsg.value = '';
-  if (!password.value) {
-    errorMsg.value = '请输入管理员密码';
-    return;
-  }
+const redirectTarget = computed(() => {
+  const r = route.query.redirect;
+  return typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') ? r : '/';
+});
+
+async function handleLogin() {
+  if (!password.value || loading.value) return;
   loading.value = true;
+  errorMessage.value = null;
   try {
-    await login(username.value.trim() || 'admin', password.value);
-    pushToast({ message: '欢迎回来，Zest 轻柚已解锁', variant: 'success' });
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/';
-    await navigateTo(redirect.startsWith('/') ? redirect : '/');
+    await login(password.value);
+    await navigateTo(redirectTarget.value);
   } catch (err: unknown) {
-    errorMsg.value = err instanceof Error ? err.message : '登录失败，请检查密码';
+    errorMessage.value =
+      err instanceof Error && err.message ? err.message : '登录失败，请检查管理员口令';
   } finally {
     loading.value = false;
   }
@@ -35,75 +32,91 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <UiCard glass class="w-full max-w-md space-y-6">
-    <div class="flex items-center gap-3.5">
-      <div
-        class="w-12 h-12 rounded-[16px] flex items-center justify-center text-white font-black text-2xl shadow-md"
-        style="background: linear-gradient(135deg, #FF7E5F 0%, #FF5733 100%)"
-      >
-        Z
-      </div>
-      <div>
-        <h1 class="text-xl font-bold">Zest 轻柚</h1>
-        <p class="text-xs text-[var(--zest-fg-muted)]">个人私有部署记账 · 单管理员安全登录</p>
-      </div>
-    </div>
-
+  <div class="w-full max-w-sm mx-auto">
     <div
-      v-if="!authState.initialized"
-      class="p-3.5 rounded-[var(--zest-radius-control)] bg-amber-500/12 border border-amber-500/30 text-xs space-y-1.5"
+      class="rounded-2xl border p-6 sm:p-7 space-y-6 shadow-sm zest-glass-surface"
+      style="background-color: var(--zest-surface); border-color: var(--zest-border);"
     >
-      <div class="font-semibold flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
-        <ShieldAlert class="w-4 h-4 shrink-0" />
-        <span>尚未初始化管理员账号</span>
+      <div class="space-y-1.5">
+        <div class="flex items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            data-brand-mark
+            class="inline-grid size-8 shrink-0 place-items-center rounded-lg text-white font-black text-base shadow-xs"
+            style="background: linear-gradient(135deg, #FF7E5F 0%, #FF5733 100%);"
+          >
+            Z
+          </span>
+          <h1 class="text-xl font-semibold tracking-tight">Zest 轻柚</h1>
+        </div>
+        <p class="text-sm" style="color: var(--zest-fg-muted);">
+          请输入私有管理员口令以继续访问
+        </p>
       </div>
-      <p class="text-[var(--zest-fg-muted)] leading-relaxed">
-        请在服务端终端执行以下命令完成初始化后再登录：
-      </p>
-      <code class="block px-2.5 py-1.5 rounded bg-black/10 dark:bg-white/10 font-mono text-[11px]">
-        bun run cli init-admin
-      </code>
+
+      <div
+        v-if="!authState.initialized"
+        role="status"
+        data-testid="login-uninitialized"
+        class="rounded-xl border px-3.5 py-2.5 text-xs space-y-1 text-amber-800 dark:text-amber-300 bg-amber-500/10 border-amber-500/30"
+      >
+        <div class="font-medium">尚未初始化管理员口令</div>
+        <p class="leading-relaxed">
+          请在服务端执行
+          <code class="px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10 font-mono text-[11px]">
+            bun run cli init-admin
+          </code>
+          后再登录。
+        </p>
+      </div>
+
+      <form class="space-y-4" @submit.prevent="handleLogin">
+        <div class="space-y-1.5">
+          <label for="admin-password" class="block text-sm font-medium">
+            管理员口令
+          </label>
+          <input
+            id="admin-password"
+            v-model="password"
+            data-testid="login-password"
+            type="password"
+            autocomplete="current-password"
+            required
+            placeholder="请输入管理员口令"
+            class="w-full h-11 px-3.5 rounded-xl border text-sm transition-colors outline-none placeholder:text-[var(--zest-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zest-primary)]"
+            style="background-color: var(--zest-bg); border-color: var(--zest-border); color: var(--zest-fg);"
+          />
+        </div>
+
+        <div
+          v-if="errorMessage"
+          role="alert"
+          data-testid="login-error"
+          class="rounded-xl border px-3.5 py-2.5 text-sm text-red-700 dark:text-red-300 bg-red-500/10 border-red-500/30"
+        >
+          {{ errorMessage }}
+        </div>
+
+        <button
+          type="submit"
+          data-testid="login-submit"
+          :disabled="loading || !password"
+          class="w-full min-h-11 px-4 rounded-xl text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zest-primary)] zest-login-primary-btn"
+        >
+          {{ loading ? '验证中...' : '登录' }}
+        </button>
+      </form>
     </div>
-
-    <form class="space-y-4" @submit.prevent="handleSubmit">
-      <div class="space-y-1.5">
-        <label class="text-xs font-medium text-[var(--zest-fg-muted)]" for="login-username">
-          管理员账号
-        </label>
-        <UiInput
-          id="login-username"
-          v-model="username"
-          autocomplete="username"
-          placeholder="admin"
-        />
-      </div>
-
-      <div class="space-y-1.5">
-        <label class="text-xs font-medium text-[var(--zest-fg-muted)]" for="login-password">
-          密码
-        </label>
-        <UiInput
-          id="login-password"
-          v-model="password"
-          type="password"
-          autocomplete="current-password"
-          placeholder="输入管理员密码"
-        />
-      </div>
-
-      <p v-if="errorMsg" class="text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">
-        {{ errorMsg }}
-      </p>
-
-      <UiButton type="submit" class="w-full h-11" :disabled="loading">
-        <Lock class="w-4 h-4" />
-        <span>{{ loading ? '验证中...' : '解锁进入账本' }}</span>
-      </UiButton>
-    </form>
-
-    <p class="text-[11px] text-center text-[var(--zest-fg-muted)]">
-      30 天滑动长会话 · Origin + CSRF 保护 · 若需重置密码请运行
-      <code class="font-mono">bun run cli reset-password</code>
-    </p>
-  </UiCard>
+  </div>
 </template>
+
+<style scoped>
+.zest-login-primary-btn {
+  background-color: var(--zest-primary);
+  color: var(--zest-primary-fg);
+}
+
+.zest-login-primary-btn:hover:not(:disabled) {
+  background-color: var(--zest-primary-hover);
+}
+</style>
