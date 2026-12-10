@@ -14,8 +14,9 @@ import {
 } from 'lucide-vue-next';
 
 const route = useRoute();
-const { themeStyle, setThemeStyle } = useTheme();
+const { themeStyle } = useTheme();
 const { masked, toggleMasked } = usePrivacyMask();
+const { updatePreferences } = usePreferenceSync();
 
 const navItems = [
   { to: '/', label: '总览', icon: Home },
@@ -53,7 +54,12 @@ function cycleThemeQuick() {
   const order = ['bento', 'candy', 'glass', 'precision'] as const;
   const idx = order.indexOf(themeStyle.value);
   const next = order[(idx + 1) % order.length] ?? 'bento';
-  setThemeStyle(next);
+  void updatePreferences({ themeStyle: next });
+}
+
+function handleToggleMask() {
+  toggleMasked();
+  void updatePreferences({ privacyMasked: masked.value });
 }
 </script>
 
@@ -113,7 +119,7 @@ function cycleThemeQuick() {
           type="button"
           class="w-9 h-9 rounded-[var(--zest-radius-control)] flex items-center justify-center text-[var(--zest-fg-muted)] hover:bg-[var(--zest-surface-2)] cursor-pointer"
           :aria-label="masked ? '显示金额' : '隐藏金额'"
-          @click="toggleMasked"
+          @click="handleToggleMask"
         >
           <EyeOff v-if="masked" class="w-4 h-4" />
           <Eye v-else class="w-4 h-4" />
@@ -165,7 +171,7 @@ function cycleThemeQuick() {
             class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)] cursor-pointer"
             :aria-label="masked ? '显示金额' : '隐藏金额'"
             data-testid="privacy-toggle"
-            @click="toggleMasked"
+            @click="handleToggleMask"
           >
             <EyeOff v-if="masked" class="w-4 h-4" />
             <Eye v-else class="w-4 h-4" />

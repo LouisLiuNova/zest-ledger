@@ -5,9 +5,14 @@ import type { AppConfig } from './config.js';
 import type { DbContext } from './db/client.js';
 import { requestLoggerMiddleware } from './middleware/logger.js';
 import { securityHeadersMiddleware } from './middleware/security-headers.js';
+import { createAccountGroupsRouter } from './routes/account-groups.js';
+import { createAccountsRouter } from './routes/accounts.js';
 import { createAuthRouter } from './routes/auth.js';
+import { createCategoriesRouter } from './routes/categories.js';
 import { createHealthRouter } from './routes/health.js';
+import { createPreferencesRouter } from './routes/preferences.js';
 import { registerStaticRoutes } from './routes/static.js';
+import { createTagsRouter } from './routes/tags.js';
 import type { AppBindings, AppDeps, SchedulerStatus } from './types.js';
 import { AppError } from './utils/errors.js';
 
@@ -95,6 +100,13 @@ export function createApp(options: CreateAppOptions): OpenAPIHono<AppBindings> {
 
   // 认证与会话路由
   app.route('/api/v1/auth', createAuthRouter(deps));
+
+  // 基础主数据与偏好设置路由
+  app.route('/api/v1/account-groups', createAccountGroupsRouter(deps));
+  app.route('/api/v1/accounts', createAccountsRouter(deps));
+  app.route('/api/v1/categories', createCategoriesRouter(deps));
+  app.route('/api/v1/tags', createTagsRouter(deps));
+  app.route('/api/v1/preferences', createPreferencesRouter(deps));
 
   // OpenAPI 3.1 规范文档
   app.doc('/api/v1/openapi.json', {
