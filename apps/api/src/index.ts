@@ -3,6 +3,7 @@ import { createDb } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
 import { seedDefaultCatalog } from './db/seed.js';
 import { createApp } from './app.js';
+import { startRecurringScheduler } from './scheduler/recurring.scheduler.js';
 import type { SchedulerStatus } from './types.js';
 
 const config = loadConfig();
@@ -18,6 +19,7 @@ const schedulerStatus: SchedulerStatus = {
 };
 
 const app = createApp({ config, dbCtx, schedulerStatus });
+const scheduler = startRecurringScheduler(dbCtx, config, schedulerStatus);
 
 const server = Bun.serve({
   port: config.port,
@@ -31,7 +33,7 @@ console.log(
 
 function shutdown(signal: string) {
   console.log(`[zest-api] received ${signal}, shutting down...`);
-  schedulerStatus.isAlive = false;
+  scheduler.stop();
   server.stop();
   dbCtx.close();
   process.exit(0);

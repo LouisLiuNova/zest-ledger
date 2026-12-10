@@ -8,9 +8,14 @@ import { securityHeadersMiddleware } from './middleware/security-headers.js';
 import { createAccountGroupsRouter } from './routes/account-groups.js';
 import { createAccountsRouter } from './routes/accounts.js';
 import { createAuthRouter } from './routes/auth.js';
+import { createBudgetsRouter } from './routes/budgets.js';
 import { createCategoriesRouter } from './routes/categories.js';
 import { createHealthRouter } from './routes/health.js';
 import { createPreferencesRouter } from './routes/preferences.js';
+import {
+  createRecurringExecutionsRouter,
+  createRecurringRulesRouter,
+} from './routes/recurring.js';
 import { registerStaticRoutes } from './routes/static.js';
 import { createTagsRouter } from './routes/tags.js';
 import { createTemplatesRouter } from './routes/templates.js';
@@ -111,6 +116,9 @@ export function createApp(options: CreateAppOptions): OpenAPIHono<AppBindings> {
   app.route('/api/v1/preferences', createPreferencesRouter(deps));
   app.route('/api/v1/transactions', createTransactionsRouter(deps));
   app.route('/api/v1/templates', createTemplatesRouter(deps));
+  app.route('/api/v1/budgets', createBudgetsRouter(deps));
+  app.route('/api/v1/recurring-rules', createRecurringRulesRouter(deps));
+  app.route('/api/v1/recurring-executions', createRecurringExecutionsRouter(deps));
 
   // OpenAPI 3.1 规范文档
   app.doc('/api/v1/openapi.json', {

@@ -9,7 +9,7 @@ node_modules/
 dist/
 apps/web/.nuxt/
 apps/web/.output/
-apps/web/dist/
+apps/web/dist
 apps/api/dist/
 
 # Local data & SQLite

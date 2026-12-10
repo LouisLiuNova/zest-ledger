@@ -12,6 +12,8 @@ import {
   RotateCcw,
   ShieldCheck,
   Tag,
+  CalendarClock,
+  ChevronRight,
 } from 'lucide-vue-next';
 
 const api = useApiClient();
@@ -147,6 +149,23 @@ async function handleChangePassword() {
         <span>退出登录</span>
       </UiButton>
     </div>
+
+    <!-- 移动端直达预算/周期/模板入口 -->
+    <NuxtLink
+      to="/budgets"
+      class="flex items-center justify-between p-4 zest-card zest-glass-surface hover:border-[var(--zest-primary)] transition-colors"
+    >
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-[14px] bg-[var(--zest-primary-soft)] text-[var(--zest-primary)] flex items-center justify-center">
+          <CalendarClock class="w-5 h-5" />
+        </div>
+        <div>
+          <div class="text-sm font-bold">预算、周期记账与交易模板</div>
+          <div class="text-xs text-[var(--zest-fg-muted)]">管理月度总预算/分类预算、定期自动扣款与一键模板</div>
+        </div>
+      </div>
+      <ChevronRight class="w-4 h-4 text-[var(--zest-fg-muted)]" />
+    </NuxtLink>
 
     <!-- 1. 四套主题切换与明暗模式 -->
     <UiCard glass class="space-y-5">
