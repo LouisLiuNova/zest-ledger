@@ -292,13 +292,16 @@ async function handleChangePassword() {
             <span>添加大类</span>
           </UiButton>
         </div>
-        <div class="flex gap-2">
-          <select
-            v-model="newChildParentId"
-            class="h-11 px-2.5 zest-control bg-[var(--zest-surface)] text-xs shrink-0"
-          >
-            <option v-for="p in topCategories" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
+        <div class="flex gap-2 items-center">
+          <div class="w-32 shrink-0">
+            <UiSelect
+              v-model="newChildParentId"
+              size="md"
+              class="!h-11"
+              :options="topCategories.map((p) => ({ value: p.id, label: p.name }))"
+              aria-label="选择父分类"
+            />
+          </div>
           <UiInput v-model="newChildCatName" placeholder="新增二级子类名称..." />
           <UiButton
             variant="secondary"

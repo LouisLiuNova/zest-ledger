@@ -427,27 +427,19 @@ onMounted(() => {
         <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div class="space-y-1">
             <label class="text-[11px] text-[var(--zest-fg-muted)]">转出账户</label>
-            <select
+            <UiSelect
               v-model="draft.accountId"
-              class="w-full h-10 px-3 zest-control bg-[var(--zest-surface)] text-xs"
-            >
-              <option v-for="acc in activeAccounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-            </select>
+              size="md"
+              :options="activeAccounts.map((acc) => ({ value: acc.id, label: acc.name }))"
+            />
           </div>
           <div class="space-y-1">
             <label class="text-[11px] text-[var(--zest-fg-muted)]">转入账户</label>
-            <select
+            <UiSelect
               v-model="draft.targetAccountId"
-              class="w-full h-10 px-3 zest-control bg-[var(--zest-surface)] text-xs"
-            >
-              <option
-                v-for="acc in activeAccounts.filter((a) => a.id !== draft.accountId)"
-                :key="acc.id"
-                :value="acc.id"
-              >
-                {{ acc.name }}
-              </option>
-            </select>
+              size="md"
+              :options="activeAccounts.filter((a) => a.id !== draft.accountId).map((acc) => ({ value: acc.id, label: acc.name }))"
+            />
           </div>
           <div class="sm:col-span-2">
             <UiInput v-model="draft.feeExpression" placeholder="可选手续费（元，默认 0）" />
@@ -457,15 +449,17 @@ onMounted(() => {
         <!-- 3. 元数据胶囊条：账户 · 日期 · 标签 · 备注 -->
         <div class="space-y-2">
           <div class="flex flex-wrap items-center gap-1.5">
-            <label
+            <UiSelect
               v-if="draft.type !== 'transfer'"
-              class="inline-flex items-center gap-1 px-2.5 h-8 rounded-full bg-[var(--zest-surface-2)] text-xs"
+              v-model="draft.accountId"
+              size="pill"
+              :options="activeAccounts.map((acc) => ({ value: acc.id, label: acc.name }))"
+              aria-label="选择记账账户"
             >
-              <Wallet class="w-3.5 h-3.5 text-[var(--zest-primary)]" />
-              <select v-model="draft.accountId" class="bg-transparent outline-none text-xs font-medium">
-                <option v-for="acc in activeAccounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-              </select>
-            </label>
+              <template #prefix>
+                <Wallet class="w-3.5 h-3.5 text-[var(--zest-primary)] shrink-0" />
+              </template>
+            </UiSelect>
 
             <label class="inline-flex items-center gap-1 px-2.5 h-8 rounded-full bg-[var(--zest-surface-2)] text-xs">
               <Calendar class="w-3.5 h-3.5 text-[var(--zest-fg-muted)]" />

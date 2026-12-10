@@ -43,8 +43,12 @@ function resolveNode22Bin(): string {
 
 async function main() {
   const rootDir = path.resolve(import.meta.dir, '..');
-  const apiPort = await pickRandomFreePort();
-  const webPort = await pickRandomFreePort(new Set([apiPort]));
+  const apiPort = process.env.ZEST_API_PORT
+    ? Number(process.env.ZEST_API_PORT)
+    : await pickRandomFreePort();
+  const webPort = process.env.ZEST_WEB_PORT
+    ? Number(process.env.ZEST_WEB_PORT)
+    : await pickRandomFreePort(new Set([apiPort]));
   const dbPath = process.env.ZEST_DB_PATH || path.join(rootDir, 'data', 'zest.sqlite3');
 
   const webOrigin = `http://localhost:${webPort}`;

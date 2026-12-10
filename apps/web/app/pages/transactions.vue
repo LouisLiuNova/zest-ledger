@@ -44,6 +44,24 @@ const items = ref<TxRow[]>([]);
 const summary = ref({ totalExpense: 0, totalIncome: 0, net: 0 });
 const loading = ref(true);
 
+const TYPE_FILTER_OPTIONS = [
+  { value: '', label: '全部类型' },
+  { value: 'expense', label: '支出' },
+  { value: 'income', label: '收入' },
+  { value: 'transfer', label: '转账' },
+  { value: 'balance_adjustment', label: '余额调整' },
+] as const;
+
+const accountFilterOptions = computed(() => [
+  { value: '', label: '全部账户' },
+  ...accounts.value.map((acc) => ({ value: acc.id, label: acc.name })),
+]);
+
+const categoryFilterOptions = computed(() => [
+  { value: '', label: '全部分类' },
+  ...categories.value.filter((c) => !c.parentId).map((cat) => ({ value: cat.id, label: cat.name })),
+]);
+
 const groupedByDate = computed(() => {
   const map = new Map<string, { bizDate: string; expense: number; income: number; rows: TxRow[] }>();
   for (const row of items.value) {
@@ -250,39 +268,37 @@ onMounted(async () => {
 
     <!-- 多维筛选栏 -->
     <UiCard glass class="!p-3">
-      <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-2 items-center">
         <input
           v-model="selectedMonth"
           type="month"
-          class="h-9 px-2.5 zest-control bg-[var(--zest-surface)] text-xs"
+          class="w-full h-9 px-3 zest-control bg-[var(--zest-surface)] text-xs text-[var(--zest-fg)] outline-none focus:ring-2 focus:ring-[var(--zest-primary)]"
         />
-        <select v-model="filterType" class="h-9 px-2.5 zest-control bg-[var(--zest-surface)] text-xs">
-          <option value="">全部类型</option>
-          <option value="expense">支出</option>
-          <option value="income">收入</option>
-          <option value="transfer">转账</option>
-          <option value="balance_adjustment">余额调整</option>
-        </select>
-        <select v-model="filterAccountId" class="h-9 px-2.5 zest-control bg-[var(--zest-surface)] text-xs">
-          <option value="">全部账户</option>
-          <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-        </select>
-        <select v-model="filterCategoryId" class="h-9 px-2.5 zest-control bg-[var(--zest-surface)] text-xs">
-          <option value="">全部分类</option>
-          <option v-for="cat in categories.filter((c) => !c.parentId)" :key="cat.id" :value="cat.id">
-            {{ cat.name }}
-          </option>
-        </select>
+        <UiSelect
+          v-model="filterType"
+          :options="TYPE_FILTER_OPTIONS"
+          aria-label="按交易类型筛选"
+        />
+        <UiSelect
+          v-model="filterAccountId"
+          :options="accountFilterOptions"
+          aria-label="按账户筛选"
+        />
+        <UiSelect
+          v-model="filterCategoryId"
+          :options="categoryFilterOptions"
+          aria-label="按分类筛选"
+        />
         <form class="col-span-2 md:col-span-1 flex gap-1.5" @submit.prevent="fetchTransactions">
           <input
             v-model="filterQuery"
             type="text"
             placeholder="搜索备注..."
-            class="flex-1 min-w-0 h-9 px-2.5 zest-control bg-[var(--zest-surface)] text-xs outline-none"
+            class="flex-1 min-w-0 h-9 px-3 zest-control bg-[var(--zest-surface)] text-xs text-[var(--zest-fg)] placeholder:text-[var(--zest-fg-muted)] outline-none focus:ring-2 focus:ring-[var(--zest-primary)]"
           />
           <button
             type="submit"
-            class="w-9 h-9 zest-control bg-[var(--zest-surface-2)] flex items-center justify-center cursor-pointer"
+            class="w-9 h-9 zest-control bg-[var(--zest-surface-2)] hover:border-[var(--zest-primary)]/60 flex items-center justify-center cursor-pointer transition-colors shrink-0"
             aria-label="筛选"
           >
             <Search class="w-3.5 h-3.5" />

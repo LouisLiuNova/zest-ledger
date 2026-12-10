@@ -424,28 +424,26 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1">
             <label class="text-xs text-[var(--zest-fg-muted)]">所属分组</label>
-            <select
+            <UiSelect
               v-model="accForm.groupId"
-              class="w-full h-10 px-3 zest-control bg-[var(--zest-surface)] text-sm"
-            >
-              <option v-for="g in accountGroups" :key="g.id" :value="g.id">
-                {{ g.name }} ({{ g.kind === 'asset' ? '资产' : '负债' }})
-              </option>
-            </select>
+              size="md"
+              :options="accountGroups.map((g) => ({ value: g.id, label: `${g.name} (${g.kind === 'asset' ? '资产' : '负债'})` }))"
+            />
           </div>
           <div class="space-y-1">
             <label class="text-xs text-[var(--zest-fg-muted)]">账户类型</label>
-            <select
+            <UiSelect
               v-model="accForm.accountType"
-              class="w-full h-10 px-3 zest-control bg-[var(--zest-surface)] text-sm"
-            >
-              <option value="ewallet">电子钱包</option>
-              <option value="debit">储蓄卡</option>
-              <option value="credit">信用卡</option>
-              <option value="cash">现金</option>
-              <option value="investment">理财投资</option>
-              <option value="other">其他</option>
-            </select>
+              size="md"
+              :options="[
+                { value: 'ewallet', label: '电子钱包' },
+                { value: 'debit', label: '储蓄卡' },
+                { value: 'credit', label: '信用卡' },
+                { value: 'cash', label: '现金' },
+                { value: 'investment', label: '理财投资' },
+                { value: 'other', label: '其他' },
+              ]"
+            />
           </div>
         </div>
 

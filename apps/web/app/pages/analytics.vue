@@ -97,15 +97,15 @@ onMounted(async () => {
         <input
           v-model="selectedMonth"
           type="month"
-          class="h-9 px-3 zest-control bg-[var(--zest-surface)] text-xs"
+          class="h-9 px-3 zest-control bg-[var(--zest-surface)] text-xs text-[var(--zest-fg)] outline-none focus:ring-2 focus:ring-[var(--zest-primary)]"
         />
-        <select
-          v-model="selectedAccountId"
-          class="h-9 px-3 zest-control bg-[var(--zest-surface)] text-xs"
-        >
-          <option value="">全部账户</option>
-          <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-        </select>
+        <div class="w-36">
+          <UiSelect
+            v-model="selectedAccountId"
+            :options="[{ value: '', label: '全部账户' }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]"
+            aria-label="按账户筛选统计"
+          />
+        </div>
       </div>
     </div>
 

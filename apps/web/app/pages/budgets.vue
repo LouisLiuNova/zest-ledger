@@ -339,11 +339,16 @@ onMounted(async () => {
           </div>
 
           <div class="flex items-center gap-2 text-xs">
-            <span>保存为：</span>
-            <select v-model="budgetScope" class="h-9 px-2.5 zest-control bg-[var(--zest-surface)] text-xs">
-              <option value="month">{{ selectedMonth }} 本月预算</option>
-              <option value="default">全局默认月度预算</option>
-            </select>
+            <span class="shrink-0">保存为：</span>
+            <div class="w-40">
+              <UiSelect
+                v-model="budgetScope"
+                :options="[
+                  { value: 'month', label: `${selectedMonth} 本月预算` },
+                  { value: 'default', label: '全局默认月度预算' },
+                ]"
+              />
+            </div>
           </div>
         </div>
 
@@ -527,50 +532,56 @@ onMounted(async () => {
       <form class="space-y-3" @submit.prevent="saveRecurringRule">
         <UiInput v-model="ruleForm.name" placeholder="规则名称（如：房租、Apple Music）" />
         <div class="grid grid-cols-2 gap-2.5">
-          <select v-model="ruleForm.type" class="h-10 px-3 zest-control bg-[var(--zest-surface)] text-xs">
-            <option value="expense">支出</option>
-            <option value="income">收入</option>
-            <option value="transfer">转账</option>
-          </select>
+          <UiSelect
+            v-model="ruleForm.type"
+            size="md"
+            :options="[
+              { value: 'expense', label: '支出' },
+              { value: 'income', label: '收入' },
+              { value: 'transfer', label: '转账' },
+            ]"
+          />
           <UiInput v-model="ruleForm.amountYuan" placeholder="金额（元）" />
         </div>
         <div class="grid grid-cols-2 gap-2.5">
-          <select v-model="ruleForm.accountId" class="h-10 px-3 zest-control bg-[var(--zest-surface)] text-xs">
-            <option v-for="a in accounts" :key="a.id" :value="a.id">{{ a.name }}</option>
-          </select>
-          <select
+          <UiSelect
+            v-model="ruleForm.accountId"
+            size="md"
+            :options="accounts.map((a) => ({ value: a.id, label: a.name }))"
+          />
+          <UiSelect
             v-if="ruleForm.type !== 'transfer'"
             v-model="ruleForm.categoryId"
-            class="h-10 px-3 zest-control bg-[var(--zest-surface)] text-xs"
-          >
-            <option
-              v-for="c in categories.filter((x) => x.type === ruleForm.type && !x.isArchived)"
-              :key="c.id"
-              :value="c.id"
-            >
-              {{ c.name }}
-            </option>
-          </select>
-          <select
+            size="md"
+            :options="categories.filter((x) => x.type === ruleForm.type && !x.isArchived).map((c) => ({ value: c.id, label: c.name }))"
+          />
+          <UiSelect
             v-else
             v-model="ruleForm.targetAccountId"
-            class="h-10 px-3 zest-control bg-[var(--zest-surface)] text-xs"
-          >
-            <option v-for="a in accounts" :key="a.id" :value="a.id">{{ a.name }}</option>
-          </select>
+            size="md"
+            :options="accounts.map((a) => ({ value: a.id, label: a.name }))"
+          />
         </div>
         <div class="grid grid-cols-3 gap-2">
-          <select v-model="ruleForm.frequency" class="h-10 px-2.5 zest-control bg-[var(--zest-surface)] text-xs">
-            <option value="daily">每天</option>
-            <option value="weekly">每周</option>
-            <option value="monthly">每月</option>
-            <option value="yearly">每年</option>
-          </select>
-          <select v-model="ruleForm.executionMode" class="h-10 px-2.5 zest-control bg-[var(--zest-surface)] text-xs">
-            <option value="auto">自动入账</option>
-            <option value="manual_confirm">待确认提醒</option>
-          </select>
-          <input v-model="ruleForm.startDate" type="date" class="h-10 px-2 zest-control bg-[var(--zest-surface)] text-xs" />
+          <UiSelect
+            v-model="ruleForm.frequency"
+            size="md"
+            :options="[
+              { value: 'daily', label: '每天' },
+              { value: 'weekly', label: '每周' },
+              { value: 'monthly', label: '每月' },
+              { value: 'yearly', label: '每年' },
+            ]"
+          />
+          <UiSelect
+            v-model="ruleForm.executionMode"
+            size="md"
+            :options="[
+              { value: 'auto', label: '自动入账' },
+              { value: 'manual_confirm', label: '待确认提醒' },
+            ]"
+          />
+          <input v-model="ruleForm.startDate" type="date" class="h-10 px-2 zest-control bg-[var(--zest-surface)] text-xs text-[var(--zest-fg)]" />
         </div>
         <UiInput v-model="ruleForm.note" placeholder="备注（可选）" />
         <div class="flex justify-end gap-2 pt-2">
@@ -600,30 +611,29 @@ onMounted(async () => {
       <form class="space-y-3" @submit.prevent="saveTemplate">
         <UiInput v-model="tplForm.name" placeholder="模板名称（如：早安咖啡）" />
         <div class="grid grid-cols-2 gap-2.5">
-          <select v-model="tplForm.type" class="h-10 px-3 zest-control bg-[var(--zest-surface)] text-xs">
-            <option value="expense">支出</option>
-            <option value="income">收入</option>
-            <option value="transfer">转账</option>
-          </select>
+          <UiSelect
+            v-model="tplForm.type"
+            size="md"
+            :options="[
+              { value: 'expense', label: '支出' },
+              { value: 'income', label: '收入' },
+              { value: 'transfer', label: '转账' },
+            ]"
+          />
           <UiInput v-model="tplForm.amountYuan" placeholder="预设金额（元，可空）" />
         </div>
         <div class="grid grid-cols-2 gap-2.5">
-          <select v-model="tplForm.accountId" class="h-10 px-3 zest-control bg-[var(--zest-surface)] text-xs">
-            <option v-for="a in accounts" :key="a.id" :value="a.id">{{ a.name }}</option>
-          </select>
-          <select
+          <UiSelect
+            v-model="tplForm.accountId"
+            size="md"
+            :options="accounts.map((a) => ({ value: a.id, label: a.name }))"
+          />
+          <UiSelect
             v-if="tplForm.type !== 'transfer'"
             v-model="tplForm.categoryId"
-            class="h-10 px-3 zest-control bg-[var(--zest-surface)] text-xs"
-          >
-            <option
-              v-for="c in categories.filter((x) => x.type === tplForm.type && !x.isArchived)"
-              :key="c.id"
-              :value="c.id"
-            >
-              {{ c.name }}
-            </option>
-          </select>
+            size="md"
+            :options="categories.filter((x) => x.type === tplForm.type && !x.isArchived).map((c) => ({ value: c.id, label: c.name }))"
+          />
         </div>
         <UiInput v-model="tplForm.note" placeholder="预设备注" />
         <div class="flex justify-end gap-2">
