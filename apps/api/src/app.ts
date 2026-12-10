@@ -5,6 +5,7 @@ import type { AppConfig } from './config.js';
 import type { DbContext } from './db/client.js';
 import { requestLoggerMiddleware } from './middleware/logger.js';
 import { securityHeadersMiddleware } from './middleware/security-headers.js';
+import { createAuthRouter } from './routes/auth.js';
 import { createHealthRouter } from './routes/health.js';
 import { registerStaticRoutes } from './routes/static.js';
 import type { AppBindings, AppDeps, SchedulerStatus } from './types.js';
@@ -91,6 +92,9 @@ export function createApp(options: CreateAppOptions): OpenAPIHono<AppBindings> {
 
   // 健康检查
   app.route('/', createHealthRouter(deps));
+
+  // 认证与会话路由
+  app.route('/api/v1/auth', createAuthRouter(deps));
 
   // OpenAPI 3.1 规范文档
   app.doc('/api/v1/openapi.json', {
