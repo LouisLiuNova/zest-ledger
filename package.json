@@ -1,0 +1,23 @@
+{
+  "name": "zest-ledger",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zest 轻柚 — 个人私有部署全栈记账应用",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "bun run scripts/dev.ts",
+    "build:web": "bun run --cwd apps/web generate",
+    "start": "NODE_ENV=production bun run apps/api/src/index.ts",
+    "cli": "bun run apps/api/src/cli.ts",
+    "test": "bun test packages/shared apps/api",
+    "typecheck": "bun run --cwd packages/shared typecheck && bun run --cwd apps/api typecheck && bun run --cwd apps/web typecheck",
+    "e2e": "bunx playwright test -c e2e/playwright.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "typescript": "^5.8.2"
+  }
+}

@@ -1,0 +1,105 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  advanceRecurringDate,
+  evaluateExpressionToFen,
+  evaluateExpressionToYuanString,
+  formatFenToYuan,
+  formatSignedFen,
+  getMonthBounds,
+  hasPendingOperator,
+  listMonthsBack,
+  parseYuanToFen,
+  toBizDate,
+} from '../src/utils/index.js';
+
+describe('money utilities', () => {
+  test('parses yuan strings strictly to integer fen without float drift', () => {
+    expect(parseYuanToFen('45.50')).toBe(4550);
+    expect(parseYuanToFen('45.5')).toBe(4550);
+    expect(parseYuanToFen('0.01')).toBe(1);
+    expect(parseYuanToFen('-500')).toBe(-50000);
+    expect(parseYuanToFen('1,234.56')).toBe(123456);
+    expect(() => parseYuanToFen('12.345')).toThrow();
+    expect(() => parseYuanToFen('')).toThrow();
+    expect(() => parseYuanToFen('abc')).toThrow();
+  });
+
+  test('formats fen to yuan accurately', () => {
+    expect(formatFenToYuan(4550)).toBe('45.50');
+    expect(formatFenToYuan(123456, { withSymbol: true })).toBe('¥1,234.56');
+    expect(formatFenToYuan(-50000, { withSymbol: true })).toBe('-¥500.00');
+    expect(formatSignedFen(1000)).toBe('+¥10.00');
+    expect(formatSignedFen(-1000)).toBe('-¥10.00');
+  });
+});
+
+describe('calculator utilities', () => {
+  test('evaluates arithmetic expressions safely with fixed-point precision', () => {
+    expect(evaluateExpressionToFen('18.5+6')).toBe(2450);
+    expect(evaluateExpressionToFen('0.1+0.2')).toBe(30);
+    expect(evaluateExpressionToFen('10+20*3')).toBe(7000);
+    expect(evaluateExpressionToFen('(10+20)*3')).toBe(9000);
+    expect(evaluateExpressionToFen('100÷3')).toBe(3333);
+    expect(evaluateExpressionToFen('200×1.5')).toBe(30000);
+    expect(evaluateExpressionToYuanString('18.5+6')).toBe('24.5');
+  });
+
+  test('detects pending operators and rejects invalid expressions', () => {
+    expect(hasPendingOperator('18.5+6')).toBe(true);
+    expect(hasPendingOperator('24.5')).toBe(false);
+    expect(hasPendingOperator('-24.5')).toBe(false);
+    expect(() => evaluateExpressionToFen('10/0')).toThrow();
+    expect(() => evaluateExpressionToFen('5-10')).toThrow();
+    expect(evaluateExpressionToFen('5-10', { allowNegative: true })).toBe(-500);
+    expect(() => evaluateExpressionToFen('0')).toThrow();
+    expect(evaluateExpressionToFen('0', { allowZero: true })).toBe(0);
+    expect(() => evaluateExpressionToFen('process.exit(1)')).toThrow();
+  });
+});
+
+describe('date & recurring utilities', () => {
+  test('converts UTC timestamp to Asia/Shanghai biz_date', () => {
+    // 2026-05-01T16:30:00Z == 2026-05-02 00:30:00 Asia/Shanghai
+    const ts = Date.UTC(2026, 4, 1, 16, 30, 0);
+    expect(toBizDate(ts, 'Asia/Shanghai')).toBe('2026-05-02');
+    expect(toBizDate(ts, 'UTC')).toBe('2026-05-01');
+  });
+
+  test('handles month bounds and month list correctly', () => {
+    expect(getMonthBounds('2024-02')).toEqual({
+      year: 2024,
+      month: 2,
+      daysInMonth: 29,
+      startDate: '2024-02-01',
+      endDate: '2024-02-29',
+    });
+    expect(listMonthsBack('2026-02', 4)).toEqual([
+      '2025-11',
+      '2025-12',
+      '2026-01',
+      '2026-02',
+    ]);
+  });
+
+  test('clamps monthly and yearly recurring dates at month end', () => {
+    expect(
+      advanceRecurringDate('2026-01-31', {
+        frequency: 'monthly',
+        dayOfMonth: 31,
+      }),
+    ).toBe('2026-02-28');
+    expect(
+      advanceRecurringDate('2026-02-28', {
+        frequency: 'monthly',
+        dayOfMonth: 31,
+      }),
+    ).toBe('2026-03-31');
+    expect(
+      advanceRecurringDate('2024-02-29', {
+        frequency: 'yearly',
+        monthOfYear: 2,
+        dayOfMonth: 29,
+      }),
+    ).toBe('2025-02-28');
+  });
+});
