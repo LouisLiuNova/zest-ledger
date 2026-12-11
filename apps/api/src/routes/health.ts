@@ -1,5 +1,19 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { AppBindings, AppDeps } from '../types.js';
+
+function checkDbWritable(dbPath: string, queryOnly: number): boolean {
+  if (queryOnly !== 0) return false;
+  if (dbPath === ':memory:') return true;
+  try {
+    fs.accessSync(dbPath, fs.constants.W_OK);
+    fs.accessSync(path.dirname(dbPath), fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const HealthResponseSchema = z.object({
   status: z.enum(['ok', 'degraded']),
@@ -53,21 +67,19 @@ export function createHealthRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
       const meta = deps.dbCtx.sqlite
         .query("SELECT value FROM schema_meta WHERE key = 'schema_version'")
         .get() as { value: string } | null;
+      const qo = deps.dbCtx.sqlite.query('PRAGMA query_only').get() as {
+        query_only: number;
+      } | null;
 
-      // 验证 WAL 可写
-      deps.dbCtx.sqlite
-        .query(
-          `INSERT INTO schema_meta (key, value, updated_at)
-           VALUES ('health_probe', '1', ?)
-           ON CONFLICT(key) DO UPDATE SET updated_at = excluded.updated_at`,
-        )
-        .run(Date.now());
+      const readable = probe?.ok === 1;
+      const writable = checkDbWritable(deps.dbCtx.dbPath, qo?.query_only ?? 0);
+      const healthy = readable && writable;
 
       const payload = {
-        status: 'ok' as const,
+        status: healthy ? ('ok' as const) : ('degraded' as const),
         db: {
-          readable: probe?.ok === 1,
-          writable: true,
+          readable,
+          writable,
           journalMode: jm?.journal_mode ?? 'unknown',
           schemaVersion: meta?.value ?? '0',
         },
@@ -78,7 +90,7 @@ export function createHealthRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
         },
         timestamp: Date.now(),
       };
-      return c.json(payload, 200);
+      return c.json(payload, healthy ? 200 : 503);
     } catch {
       return c.json(
         {

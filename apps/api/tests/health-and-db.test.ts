@@ -84,9 +84,20 @@ describe('API bootstrap, SQLite WAL and static hoster', () => {
 
     const healthRes = await app.request('/healthz');
     expect(healthRes.status).toBe(200);
-    const healthJson = (await healthRes.json()) as { status: string; db: { journalMode: string } };
+    const healthJson = (await healthRes.json()) as {
+      status: string;
+      db: { readable: boolean; writable: boolean; journalMode: string };
+    };
     expect(healthJson.status).toBe('ok');
+    expect(healthJson.db.readable).toBe(true);
+    expect(healthJson.db.writable).toBe(true);
     expect(healthJson.db.journalMode.toLowerCase()).toBe('wal');
+
+    // 验证 /healthz 为只读探活，不会向 schema_meta 写入探针记录
+    const healthProbeRow = dbCtx.sqlite
+      .query("SELECT key FROM schema_meta WHERE key = 'health_probe'")
+      .get();
+    expect(healthProbeRow).toBeNull();
 
     const openapiRes = await app.request('/api/v1/openapi.json');
     expect(openapiRes.status).toBe(200);
