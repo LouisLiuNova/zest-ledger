@@ -2,8 +2,20 @@
 
 ## 1. 初始化与启动（Docker Compose）
 
+### 方式 A：源码本地构建启动
+
 ```bash
 docker compose up -d --build
+docker compose exec app bun run cli init-admin
+```
+
+### 方式 B：直接拉取 Docker Hub 多架构预构建镜像（`linux/amd64` / `linux/arm64`）
+
+CI 在合入 `main` 或发布 `v*` 版本标签时会自动推送多架构镜像 `<DOCKERHUB_USERNAME>/zest-ledger:latest` 与版本标签（如 `:0.1.0`）。可在 `compose.yaml` 中将 `image` 替换为对应镜像地址后执行：
+
+```bash
+docker compose pull
+docker compose up -d
 docker compose exec app bun run cli init-admin
 ```
 
@@ -44,3 +56,9 @@ docker compose exec app bun run cli verify-ledger
 | `ZEST_TRUST_PROXY` | `false` | 置于 Caddy/Nginx 后时设为 `true` |
 | `ZEST_COOKIE_SECURE` | 按 Origin 自动推断 | 显式控制 Cookie `Secure` 与 `__Host-` 前缀 |
 | `ZEST_TIMEZONE` | `Asia/Shanghai` | 业务日与周期记账调度时区 |
+
+## 5. 生产安全与探活说明
+
+- **只读健康检查**：`/healthz` 仅执行只读查询与数据库文件写权限检查，不会触发 SQLite 写入。
+- **OpenAPI 鉴权**：生产模式（`NODE_ENV=production`）下 `/api/v1/openapi.json` 需要管理员登录后方可访问。
+- **登录限流 IP 提取**：启用反代时设置 `ZEST_TRUST_PROXY=true` 以读取上游 `X-Real-IP` / `X-Forwarded-For`；直连模式下默认忽略代理头并直接读取连接远端 IP。

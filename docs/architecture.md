@@ -12,3 +12,9 @@
 2. **原子余额守恒**：所有交易新增、编辑、删除与余额调整在 SQLite `BEGIN IMMEDIATE` 事务中同步更新 `accounts.current_balance`，并可随时通过 `bun run cli verify-ledger` 全量校验。
 3. **口径隔离**：`expense` 与 `income` 计入收支报表与预算；`transfer` 仅变动账户余额；`balance_adjustment` 仅调整余额与净资产。
 4. **净资产历史倒推**：以 `current_balance` 为锚点，按月汇总并倒减历史净变动，O(N) 复杂度还原任意历史月份总资产、总负债与净资产。
+
+## 3. 安全与发布架构
+
+- **认证与会话防护**：单管理员口令采用 Argon2id 哈希；服务端仅存会话令牌 SHA-256 哈希；HTTPS 下自动启用 `__Host-zest_session`（`HttpOnly; Secure; SameSite=Lax`），写操作强制校验 `ZEST_PUBLIC_ORIGIN` 白名单与会话 `X-CSRF-Token`，登录接口具备按客户端 IP 的滑动窗口限流。
+- **单容器与只读探活**：生产镜像在 `runner` 阶段仅安装 `@zest/api` 生产依赖并托管静态 SPA；`/healthz` 采用只读探活避免 SQLite 写锁竞争；生产模式下 `/api/v1/openapi.json` 受管理员会话保护。
+- **自动化发布流水线**：GitHub Actions 提供 `CI`（类型检查、单测与生产容器冒烟）与 `Publish Docker Image`（通过测试门禁后构建并推送 `linux/amd64` / `linux/arm64` 多架构镜像至 Docker Hub）。
