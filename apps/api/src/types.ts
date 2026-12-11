@@ -11,6 +11,9 @@ export interface SchedulerStatus {
 }
 
 export interface AppBindings {
+  Bindings: {
+    remoteAddress?: string;
+  };
   Variables: {
     adminId: string;
     sessionId: string;
@@ -25,12 +28,16 @@ export interface AppDeps {
   schedulerStatus: SchedulerStatus;
 }
 
-export function getClientIp(c: Context, trustProxy: boolean): string {
+export function getClientIp(c: Context<AppBindings>, trustProxy: boolean): string {
   if (trustProxy) {
     const xRealIp = c.req.header('x-real-ip')?.trim();
     if (xRealIp) return xRealIp;
     const xff = c.req.header('x-forwarded-for')?.split(',')[0]?.trim();
     if (xff) return xff;
+  }
+  const remoteAddress = c.env?.remoteAddress?.trim();
+  if (remoteAddress) {
+    return remoteAddress;
   }
   return '127.0.0.1';
 }

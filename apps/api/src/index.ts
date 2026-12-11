@@ -24,7 +24,10 @@ const scheduler = startRecurringScheduler(dbCtx, config, schedulerStatus);
 const server = Bun.serve({
   port: config.port,
   hostname: config.host,
-  fetch: app.fetch,
+  fetch(req, srv) {
+    const remoteAddress = srv.requestIP(req)?.address;
+    return app.fetch(req, { remoteAddress });
+  },
 });
 
 console.log(

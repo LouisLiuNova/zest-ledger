@@ -176,6 +176,61 @@ describe('Single-admin authentication & security guards', () => {
     dbCtx.close();
   });
 
+  test('isolates per-IP rate limit using direct remoteAddress when trustProxy is false', async () => {
+    const { app, dbCtx, password } = await setupAuthEnv({ ZEST_TRUST_PROXY: 'false' });
+
+    for (let i = 0; i < 5; i += 1) {
+      const res = await app.request(
+        '/api/v1/auth/login',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://ledger.example.com',
+            // 直连模式下应忽略伪造的代理头
+            'X-Real-IP': `203.0.113.${i + 1}`,
+          },
+          body: JSON.stringify({ password: 'wrong-password' }),
+        },
+        { remoteAddress: '198.51.100.88' },
+      );
+      expect(res.status).toBe(401);
+    }
+
+    // 同一真实 IP 第 6 次触发 429
+    const blocked = await app.request(
+      '/api/v1/auth/login',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://ledger.example.com',
+          'X-Real-IP': '203.0.113.99',
+        },
+        body: JSON.stringify({ password: 'wrong-password' }),
+      },
+      { remoteAddress: '198.51.100.88' },
+    );
+    expect(blocked.status).toBe(429);
+
+    // 不同真实 IP 不受影响，可正常登录
+    const otherIpOk = await app.request(
+      '/api/v1/auth/login',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://ledger.example.com',
+        },
+        body: JSON.stringify({ password }),
+      },
+      { remoteAddress: '198.51.100.89' },
+    );
+    expect(otherIpOk.status).toBe(200);
+
+    dbCtx.close();
+  });
+
   test('supports password-only single-user login, returns 管理员口令错误 on mismatch, and 503 when uninitialized', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zest-auth-uninit-'));
     tmpDirs.push(dir);
