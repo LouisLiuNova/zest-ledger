@@ -180,10 +180,10 @@ const transactionsLink = computed(
   <DialogRoot v-else v-model:open="sheetOpen">
     <DialogPortal>
       <DialogOverlay
-        class="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+        class="fixed inset-0 z-50 bg-black/55 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-200"
       />
       <DialogContent
-        class="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-[20px] bg-[var(--zest-surface)] border-t border-[var(--zest-border)] p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl focus:outline-none"
+        class="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-[20px] bg-[var(--zest-surface-sheet)] zest-sheet-glass border-t border-[var(--zest-border)] p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom duration-200"
         data-testid="home-period-detail-sheet"
       >
         <div class="w-10 h-1 rounded-full bg-[var(--zest-border)] mx-auto mb-3" />
@@ -293,7 +293,7 @@ const transactionsLink = computed(
             </button>
             <NuxtLink
               :to="transactionsLink"
-              class="min-h-[44px] rounded-[var(--zest-radius-sm)] bg-[var(--zest-surface-2)] text-[var(--zest-fg)] text-sm font-medium inline-flex items-center justify-center gap-1"
+              class="min-h-[44px] zest-control bg-[var(--zest-surface-2)] text-[var(--zest-fg)] text-sm font-medium inline-flex items-center justify-center gap-1 hover:border-[var(--zest-primary)]/50 transition-colors"
               @click="sheetOpen = false"
             >
               查看全部流水

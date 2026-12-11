@@ -9,7 +9,7 @@ const { homeLayout } = useTheme();
 const { accounts, categories, templates, loadCatalog } = useLedgerData();
 const { openQuickAdd, applyTemplate } = useQuickAdd();
 
-const selectedMonth = ref(getCurrentYearMonth());
+const currentMonth = getCurrentYearMonth();
 const loading = ref(true);
 const loadError = ref('');
 const summary = ref<DashboardSummaryData | null>(null);
@@ -49,7 +49,7 @@ async function fetchDashboard() {
   loadError.value = '';
   try {
     summary.value = await api.get<DashboardSummaryData>('/api/v1/dashboard/summary', {
-      month: selectedMonth.value,
+      month: currentMonth,
     });
   } catch (err: any) {
     loadError.value = err?.message || '总览数据加载失败，请重试';
@@ -87,8 +87,6 @@ async function handleTemplateQuickAdd(tpl: (typeof templates.value)[number]) {
   applyTemplate(tpl);
 }
 
-watch(selectedMonth, fetchDashboard);
-
 onMounted(async () => {
   await loadCatalog();
   await fetchDashboard();
@@ -102,16 +100,18 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-5">
-    <!-- 顶部欢迎与月份切换 -->
+    <!-- 顶部欢迎与快速记账（首页聚焦当下工作台，历史月份回看由流水/统计页承担） -->
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">财务总览</h1>
         <p class="text-xs text-[var(--zest-fg-muted)] mt-0.5">
-          轻盈记录每一笔收支 · 按 <kbd class="px-1 py-0.5 rounded bg-[var(--zest-surface-2)]">N</kbd> 快速记账
+          轻盈记录每一笔收支
+          <span class="hidden md:inline">
+            · 按 <kbd class="px-1 py-0.5 rounded bg-[var(--zest-surface-2)]">N</kbd> 快速记账
+          </span>
         </p>
       </div>
-      <div class="flex items-center gap-2">
-        <UiMonthPicker v-model="selectedMonth" aria-label="选择总览月份" />
+      <div class="hidden md:flex items-center gap-2">
         <UiButton size="sm" @click="handleQuickAdd('expense')">
           <Plus class="w-4 h-4" />
           <span>记一笔</span>

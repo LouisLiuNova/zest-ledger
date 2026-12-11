@@ -27,13 +27,22 @@ interface TxRow {
 }
 
 const route = useRoute();
+const router = useRouter();
 const api = useApiClient();
 const { displayAmount } = usePrivacyMask();
 const { pushToast } = useToast();
 const { accounts, categories, tags, loadCatalog, loadAccounts } = useLedgerData();
 const { openQuickAdd } = useQuickAdd();
 
-const viewMode = ref<'list' | 'calendar'>('list');
+const viewMode = ref<'list' | 'calendar'>(route.query.view === 'calendar' ? 'calendar' : 'list');
+watch(viewMode, (next) => {
+  const current = route.query.view === 'calendar' ? 'calendar' : 'list';
+  if (current === next) return;
+  const query = { ...route.query };
+  if (next === 'calendar') query.view = 'calendar';
+  else delete query.view;
+  void router.replace({ query });
+});
 const selectedMonth = ref(getCurrentYearMonth());
 const initialBounds = getMonthBounds(selectedMonth.value);
 const filterStartDate = ref<string>(
@@ -281,10 +290,10 @@ onMounted(async () => {
       </div>
     </div>
 
-    <!-- 多维筛选栏 -->
+    <!-- 多维筛选栏：移动端纵向三层排布，桌面端紧凑同行，杜绝 flex-1 挤压与溢出 -->
     <UiCard glass class="!p-3">
-      <div class="flex flex-wrap lg:flex-nowrap gap-2 items-center">
-        <div class="shrink-0">
+      <div class="flex flex-col lg:flex-row gap-2.5 lg:items-center">
+        <div class="flex items-center justify-center lg:justify-start shrink-0">
           <UiDateRangePicker
             v-if="viewMode === 'list'"
             v-model:start-date="filterStartDate"
@@ -297,7 +306,7 @@ onMounted(async () => {
             aria-label="选择月历月份"
           />
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 flex-1 min-w-0 w-full">
+        <div class="grid grid-cols-3 lg:grid-cols-4 gap-2 w-full lg:flex-1 min-w-0">
           <UiSelect
             v-model="filterType"
             :options="TYPE_FILTER_OPTIONS"
@@ -313,7 +322,7 @@ onMounted(async () => {
             :options="categoryFilterOptions"
             aria-label="按分类筛选"
           />
-          <form class="flex gap-1.5" @submit.prevent="fetchTransactions">
+          <form class="col-span-3 lg:col-span-1 flex gap-1.5 min-w-0" @submit.prevent="fetchTransactions">
             <input
               v-model="filterQuery"
               type="text"
