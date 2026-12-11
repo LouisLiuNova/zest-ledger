@@ -64,8 +64,22 @@ test.describe('Zest 轻柚 full E2E verification', () => {
       await expect(inline).toBeHidden();
     }
 
-    // 1. 设置外观页：4 套主题 × 6 套专属配色 + 3 态亮暗控制 + 4 套图标包 + 4 套首页布局切换 + 脱敏持久化
+    // 1. 设置外观页：移动端原生分组列表进入二级详情 / 桌面端双栏直达
+    const openSettingsSection = async (tab: 'appearance' | 'tags' | 'categories' | 'templates') => {
+      if (isMobile) {
+        if (await page.getByTestId('settings-mobile-back').isVisible()) {
+          await page.getByTestId('settings-mobile-back').click();
+        }
+        await expect(page.getByTestId('settings-mobile-index')).toBeVisible();
+        await page.getByTestId(`settings-tab-${tab}`).click();
+        await expect(page.getByTestId('settings-mobile-detail')).toBeVisible();
+      } else {
+        await page.getByTestId(`settings-tab-${tab}`).click();
+      }
+    };
+
     await page.goto('/settings');
+    await openSettingsSection('appearance');
     const brandMark = page.locator('[data-brand-mark]:visible').first();
     for (const style of ['candy', 'glass', 'precision', 'bento'] as const) {
       await page.getByTestId(`theme-option-${style}`).click();
@@ -162,12 +176,12 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await expect(page.getByTestId('home-layout-view-split')).toBeVisible();
     await expect(page.getByTestId('kpi-income')).toBeVisible();
 
-    await page.goto('/settings');
+    await page.goto('/settings?tab=appearance');
     await page.getByTestId('home-layout-zen').click();
     await page.goto('/');
     await expect(page.getByTestId('home-layout-view-zen')).toBeVisible();
 
-    await page.goto('/settings');
+    await page.goto('/settings?tab=appearance');
     await page.getByTestId('home-layout-command').click();
     await page.goto('/');
     await expect(page.getByTestId('home-layout-view-command')).toBeVisible();
@@ -178,7 +192,7 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await expect(page.locator('canvas')).toHaveCount(0);
 
     await page.getByTestId('privacy-toggle').click();
-    await page.goto('/settings');
+    await page.goto('/settings?tab=appearance');
     await page.getByTestId('home-layout-bento').click();
     await page.getByTestId('icon-pack-lucide').click();
     await page.getByTestId('theme-option-bento').click();
@@ -186,7 +200,7 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await page.getByTestId('colormode-light').click();
 
     // 1b. 设置标签管理：软删除后解绑并进入回收站，再从回收站恢复原关联
-    await page.getByTestId('settings-tab-tags').click();
+    await openSettingsSection('tags');
     const tagCard = page.getByTestId('tag-card-tag_e2e');
     await expect(tagCard).toBeVisible();
     await expect(tagCard).toContainText('已关联 1 笔流水');
@@ -199,22 +213,41 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await expect(page.getByTestId('tag-card-tag_e2e')).toBeVisible();
     await expect(page.getByTestId('tag-card-tag_e2e')).toContainText('已关联 1 笔流水');
 
-    // 检查分类与模板 Tab 可正常打开
-    await page.getByTestId('settings-tab-categories').click();
+    // 检查分类与模板分组可正常打开
+    await openSettingsSection('categories');
     await expect(page.getByRole('button', { name: '补全官方预设' })).toBeVisible();
-    await page.getByTestId('settings-tab-templates').click();
+    await openSettingsSection('templates');
     await expect(page.getByText('早餐咖啡')).toBeVisible();
 
-    // 2. 账户页一键还款与流水页 Reka UI 日期区间预设（零原生 date/month input）
+    // 2. 账户页：余额调整计算器键盘（支持算式与实时差额预览） + 一键还款
     await page.goto('/accounts');
+    await page.getByRole('button', { name: '余额调整' }).first().click();
+    await page.getByTestId('adjust-balance-input-calc-btn').click();
+    const calcSheet = page.getByTestId('amount-calculator-sheet');
+    await expect(calcSheet).toBeVisible();
+    await calcSheet.getByTestId('key-ac').click();
+    for (const ch of ['5', '0', '0', '+', '2', '0']) {
+      await calcSheet.getByRole('button', { name: ch, exact: true }).click();
+    }
+    await calcSheet.getByTestId('amount-keypad-confirm').click();
+    await expect(calcSheet.getByTestId('amount-calculator-display')).toContainText('520');
+    await calcSheet.getByTestId('amount-keypad-confirm').click();
+    await expect(calcSheet).toBeHidden();
+    await expect(page.getByTestId('adjust-balance-delta')).toBeVisible();
+    await page.getByRole('button', { name: '取消' }).click();
+
     await page.getByRole('button', { name: '一键还款' }).first().click();
     const repayPanel = page.getByTestId('quick-add-panel');
     await expect(repayPanel).toBeVisible();
     await page.getByRole('button', { name: '关闭面板' }).click();
     await expect(repayPanel).toBeHidden();
 
+    // 流水页筛选栏零溢出校验 + Reka UI 日期区间预设
     await page.goto('/transactions');
     await expect(page.locator('input[type="date"], input[type="month"]')).toHaveCount(0);
+    const filterBtnBox = await page.getByRole('button', { name: '筛选', exact: true }).boundingBox();
+    const viewportW = page.viewportSize()?.width ?? 1280;
+    expect((filterBtnBox?.x ?? 0) + (filterBtnBox?.width ?? 0)).toBeLessThanOrEqual(viewportW);
     await page.getByTestId('date-range-trigger').click();
     await page.getByTestId('date-preset-month').click();
     await expect(page.getByText('本月工资')).toBeVisible();
@@ -276,37 +309,47 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await page.getByRole('radio', { name: /周期记账/ }).click();
     await expect(page.getByTestId('pending-recurring-item').first()).toBeVisible();
     await page.getByRole('button', { name: '核对入账' }).first().click();
-    await page.getByRole('button', { name: '确认入账' }).click();
+    await page.getByRole('button', { name: '确认入账', exact: true }).click();
 
-    // 5. 验证统计洞察全视图（vue-echarts + vue3-calendar-heatmap + reka-ui Calendar）
+    // 5. 验证统计洞察单页流（零顶层 Tab + 视口懒加载 + 月历直达流水页）
     await page.goto('/analytics');
+    await expect(page.getByTestId('chart-02-trend')).toBeVisible();
     await expect(page.getByTestId('chart-01-breakdown')).toBeVisible();
-    await expect(page.getByTestId('chart-06-sankey')).toBeVisible();
+    await expect(page.getByTestId('chart-11-tags-top')).toBeVisible();
+    await expect(page.getByTestId('chart-07-pace')).toBeVisible();
+
     const firstCanvas = page.locator('canvas').first();
     await expect(firstCanvas).toBeVisible();
     const box = await firstCanvas.boundingBox();
     expect((box?.width ?? 0) > 100 && (box?.height ?? 0) > 100).toBe(true);
 
-    await page.getByTestId('analytics-tab-trends').click();
-    await expect(page.getByTestId('chart-02-trend')).toBeVisible();
     await page.getByTestId('chart-02-trend').getByRole('radio', { name: '折线' }).click();
     await page.getByTestId('chart-02-trend').getByRole('radio', { name: '条形' }).click();
 
-    await expect(page.getByTestId('chart-07-pace')).toBeVisible();
-    await expect(page.getByTestId('chart-03-calendar')).toBeVisible();
-    await expect(page.getByTestId('chart-05-heatmap')).toBeVisible();
-    await expect(page.getByTestId('annual-heatmap-wrapper').locator('svg').first()).toBeVisible();
-    await expect(page.getByTestId('calendar-grid')).toBeVisible();
+    // 滚动到下半区触发视口懒加载：资金流向、年度热力图与资产概览
+    const sankeyCard = page.getByTestId('chart-06-sankey');
+    await sankeyCard.scrollIntoViewIfNeeded();
+    await expect(sankeyCard).toBeVisible();
 
-    // 点击本月 01 日检查 reka-ui 月历单日联动流水展示
+    const heatmapCard = page.getByTestId('chart-05-heatmap');
+    await heatmapCard.scrollIntoViewIfNeeded();
+    await expect(heatmapCard).toBeVisible();
+    await expect(page.getByTestId('annual-heatmap-wrapper').locator('svg').first()).toBeVisible();
+
+    const assetsSection = page.getByTestId('analytics-assets-section');
+    await assetsSection.scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('chart-04-networth')).toBeVisible();
+    await expect(page.getByTestId('chart-08-treemap')).toBeVisible();
+    await assetsSection.getByRole('radio', { name: '近1年' }).click();
+
+    // 从统计页快捷直达流水页月历账单并校验单日联动
+    await page.getByTestId('analytics-open-calendar').scrollIntoViewIfNeeded();
+    await page.getByTestId('analytics-open-calendar').click();
+    await expect(page).toHaveURL(/\/transactions\?view=calendar/);
+    await expect(page.getByTestId('calendar-grid')).toBeVisible();
     const ym = getCurrentYmShanghai();
     await page.getByTestId(`calendar-day-${ym}-01`).click();
     await expect(page.getByTestId('calendar-day-detail')).toContainText('本月工资');
-
-    await page.getByTestId('analytics-tab-assets').click();
-    await expect(page.getByTestId('chart-04-networth')).toBeVisible();
-    await expect(page.getByTestId('chart-08-treemap')).toBeVisible();
-    await expect(page.getByTestId('chart-11-tags-top')).toBeVisible();
 
     // 6. 桌面端 Spotlight 全局检索 (Ctrl+K / Meta+K)
     if (!isMobile) {
