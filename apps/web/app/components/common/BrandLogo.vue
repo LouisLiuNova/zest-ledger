@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import {
+  BRAND_FRUIT,
+  BRAND_FRUIT_Z_STROKE,
+  BRAND_FRUIT_Z_TRANSFORM,
+  BRAND_LEAF_PATH,
+  BRAND_LEAF_TRANSFORM,
   BRAND_LOGO_MARK_VIEWBOX,
   BRAND_Z_PATH,
   BRAND_Z_POLYGON,
-  BRAND_Z_STROKE,
 } from '~/utils/brandLogo';
 
 const props = withDefaults(
@@ -26,6 +30,15 @@ const sizeClass = computed(() => {
 });
 
 const isPrecision = computed(() => themeStyle.value === 'precision');
+const isCandy = computed(() => themeStyle.value === 'candy');
+const isGlass = computed(() => themeStyle.value === 'glass');
+
+/** candy：果实与叶带深墨描边，圆盘半径内缩半个描边宽度以保持外轮廓一致 */
+const CANDY_DISC_STROKE = 4;
+const CANDY_LEAF_STROKE = 3.5;
+const fruitRadius = computed(() =>
+  isCandy.value ? BRAND_FRUIT.r - CANDY_DISC_STROKE / 2 : BRAND_FRUIT.r,
+);
 </script>
 
 <template>
@@ -44,22 +57,44 @@ const isPrecision = computed(() => themeStyle.value === 'precision');
       class="w-full h-full relative z-[1]"
       aria-hidden="true"
     >
-      <!-- Precision：填充多边形 Z，消除尖角溢出 -->
-      <polygon
-        v-if="isPrecision"
-        :points="BRAND_Z_POLYGON"
+      <!-- 整果圆盘：fg 色（glass 略透），candy 带深墨描边 -->
+      <circle
+        :cx="BRAND_FRUIT.cx"
+        :cy="BRAND_FRUIT.cy"
+        :r="fruitRadius"
         fill="currentColor"
+        :fill-opacity="isGlass ? 0.94 : undefined"
+        :stroke="isCandy ? 'var(--zest-logo-border)' : undefined"
+        :stroke-width="isCandy ? CANDY_DISC_STROKE : undefined"
       />
 
-      <!-- Bento / Candy / Glass：共用居中圆润 Z 骨架 -->
-      <path
-        v-else
-        :d="BRAND_Z_PATH"
-        stroke="currentColor"
-        :stroke-width="BRAND_Z_STROKE"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
+      <!-- 刻字 Z（品牌主色）：precision 用填充多边形，其余共用圆润骨架 -->
+      <g :transform="BRAND_FRUIT_Z_TRANSFORM">
+        <polygon
+          v-if="isPrecision"
+          :points="BRAND_Z_POLYGON"
+          fill="var(--zest-primary)"
+        />
+        <path
+          v-else
+          :d="BRAND_Z_PATH"
+          stroke="var(--zest-primary)"
+          :stroke-width="BRAND_FRUIT_Z_STROKE"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </g>
+
+      <!-- 叶片：副色提亮（glass 为白色 90%，由 --zest-logo-leaf 控制），candy 带描边 -->
+      <g :transform="BRAND_LEAF_TRANSFORM">
+        <path
+          :d="BRAND_LEAF_PATH"
+          fill="var(--zest-logo-leaf)"
+          :stroke="isCandy ? 'var(--zest-logo-border)' : undefined"
+          :stroke-width="isCandy ? CANDY_LEAF_STROKE : undefined"
+          :stroke-linejoin="isCandy ? 'round' : undefined"
+        />
+      </g>
     </svg>
   </span>
 </template>
