@@ -104,11 +104,7 @@ onMounted(async () => {
         </p>
       </div>
       <div class="flex items-center gap-2">
-        <input
-          v-model="selectedMonth"
-          type="month"
-          class="h-9 px-3 zest-control bg-[var(--zest-surface)] text-xs"
-        />
+        <UiMonthPicker v-model="selectedMonth" aria-label="选择总览月份" />
         <UiButton size="sm" @click="openQuickAdd()">
           <Plus class="w-4 h-4" />
           <span>记一笔</span>

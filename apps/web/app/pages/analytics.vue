@@ -5,8 +5,12 @@ const api = useApiClient();
 const { accounts, loadCatalog } = useLedgerData();
 
 const activeSection = ref<'structure' | 'trends' | 'assets'>('structure');
-const selectedMonth = ref(getCurrentYearMonth());
-const selectedYear = ref(Number(selectedMonth.value.slice(0, 4)));
+const initialMonth = getCurrentYearMonth();
+const initialBounds = getMonthBounds(initialMonth);
+const startDate = ref(initialBounds.startDate);
+const endDate = ref(initialBounds.endDate);
+const selectedMonth = computed(() => (endDate.value ? endDate.value.slice(0, 7) : initialMonth));
+const selectedYear = ref(Number(initialMonth.slice(0, 4)));
 const selectedAccountId = ref('');
 const trendGranularity = ref<'day' | 'week' | 'month'>('month');
 const breakdownType = ref<'expense' | 'income'>('expense');
@@ -24,22 +28,23 @@ const loading = ref(true);
 async function fetchAllAnalytics() {
   loading.value = true;
   try {
-    const bounds = getMonthBounds(selectedMonth.value);
     const accParam = selectedAccountId.value || undefined;
     const [bd, sk, tr, bp, hm, nw, aa, tt] = await Promise.all([
       api.get('/api/v1/analytics/category-breakdown', {
-        startDate: bounds.startDate,
-        endDate: bounds.endDate,
+        startDate: startDate.value,
+        endDate: endDate.value,
         type: breakdownType.value,
         accountId: accParam,
       }),
       api.get('/api/v1/analytics/cashflow-sankey', {
-        startDate: bounds.startDate,
-        endDate: bounds.endDate,
+        startDate: startDate.value,
+        endDate: endDate.value,
         accountId: accParam,
       }),
       api.get('/api/v1/analytics/cashflow-trend', {
         granularity: trendGranularity.value,
+        startDate: trendGranularity.value === 'month' ? undefined : startDate.value,
+        endDate: trendGranularity.value === 'month' ? undefined : endDate.value,
         month: selectedMonth.value,
         accountId: accParam,
       }),
@@ -51,8 +56,8 @@ async function fetchAllAnalytics() {
       api.get('/api/v1/analytics/net-worth-trend', { months: 6 }),
       api.get('/api/v1/analytics/asset-allocation'),
       api.get('/api/v1/analytics/tags-and-top', {
-        startDate: bounds.startDate,
-        endDate: bounds.endDate,
+        startDate: startDate.value,
+        endDate: endDate.value,
         accountId: accParam,
         topN: 10,
       }),
@@ -71,8 +76,14 @@ async function fetchAllAnalytics() {
   }
 }
 
+watch(endDate, (val) => {
+  if (val && val.length >= 4) {
+    selectedYear.value = Number(val.slice(0, 4));
+  }
+});
+
 watch(
-  [selectedMonth, selectedYear, selectedAccountId, trendGranularity, breakdownType],
+  [startDate, endDate, selectedYear, selectedAccountId, trendGranularity, breakdownType],
   fetchAllAnalytics,
 );
 
@@ -94,10 +105,10 @@ onMounted(async () => {
 
       <!-- 共享筛选栏 -->
       <div class="flex flex-wrap items-center gap-2">
-        <input
-          v-model="selectedMonth"
-          type="month"
-          class="h-9 px-3 zest-control bg-[var(--zest-surface)] text-xs text-[var(--zest-fg)] outline-none focus:ring-2 focus:ring-[var(--zest-primary)]"
+        <UiDateRangePicker
+          v-model:start-date="startDate"
+          v-model:end-date="endDate"
+          aria-label="统计日期范围"
         />
         <div class="w-36">
           <UiSelect

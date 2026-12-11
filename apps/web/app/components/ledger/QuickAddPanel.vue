@@ -5,7 +5,6 @@ import {
   hasPendingOperator,
 } from '@zest/shared';
 import {
-  Calendar,
   ChevronDown,
   ChevronRight,
   RotateCw,
@@ -461,10 +460,7 @@ onMounted(() => {
               </template>
             </UiSelect>
 
-            <label class="inline-flex items-center gap-1 px-2.5 h-8 rounded-full bg-[var(--zest-surface-2)] text-xs">
-              <Calendar class="w-3.5 h-3.5 text-[var(--zest-fg-muted)]" />
-              <input v-model="draft.bizDate" type="date" class="bg-transparent outline-none text-xs" />
-            </label>
+            <UiDatePicker v-model="draft.bizDate" size="pill" aria-label="选择记账日期" />
 
             <button
               type="button"

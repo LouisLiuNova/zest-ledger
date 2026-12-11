@@ -325,11 +325,7 @@ onMounted(async () => {
       <UiCard glass class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
-            <input
-              v-model="selectedMonth"
-              type="month"
-              class="h-9 px-3 zest-control bg-[var(--zest-surface)] text-xs"
-            />
+            <UiMonthPicker v-model="selectedMonth" aria-label="选择预算月份" />
             <span
               v-if="budgetData.hasMonthOverride"
               class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--zest-primary-soft)] text-[var(--zest-primary)] font-medium"
@@ -581,7 +577,7 @@ onMounted(async () => {
               { value: 'manual_confirm', label: '待确认提醒' },
             ]"
           />
-          <input v-model="ruleForm.startDate" type="date" class="h-10 px-2 zest-control bg-[var(--zest-surface)] text-xs text-[var(--zest-fg)]" />
+          <UiDatePicker v-model="ruleForm.startDate" size="md" aria-label="选择周期起始日期" />
         </div>
         <UiInput v-model="ruleForm.note" placeholder="备注（可选）" />
         <div class="flex justify-end gap-2 pt-2">

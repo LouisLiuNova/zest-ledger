@@ -7,16 +7,32 @@ import {
   EyeOff,
   Home,
   ListOrdered,
-  Palette,
+  Monitor,
+  Moon,
   Plus,
   Search,
   Settings,
+  Sun,
 } from 'lucide-vue-next';
+import type { ColorMode } from '@zest/shared';
 
 const route = useRoute();
-const { themeStyle } = useTheme();
+const { colorMode } = useTheme();
 const { masked, toggleMasked } = usePrivacyMask();
 const { updatePreferences } = usePreferenceSync();
+
+const colorModeOptions = [
+  { value: 'light', label: '浅色', icon: Sun },
+  { value: 'dark', label: '暗色', icon: Moon },
+  { value: 'system', label: '系统', icon: Monitor },
+] as const;
+
+const sidebarColorMode = computed({
+  get: () => colorMode.value,
+  set: (val: string) => {
+    void updatePreferences({ colorMode: val as ColorMode });
+  },
+});
 
 const navItems = [
   { to: '/', label: '总览', icon: Home },
@@ -49,13 +65,6 @@ const openQuickAddEvent = () => {
 const openSpotlightEvent = () => {
   window.dispatchEvent(new CustomEvent('zest:open-spotlight'));
 };
-
-function cycleThemeQuick() {
-  const order = ['bento', 'candy', 'glass', 'precision'] as const;
-  const idx = order.indexOf(themeStyle.value);
-  const next = order[(idx + 1) % order.length] ?? 'bento';
-  void updatePreferences({ themeStyle: next });
-}
 
 function handleToggleMask() {
   toggleMasked();
@@ -105,25 +114,13 @@ function handleToggleMask() {
         </NuxtLink>
       </nav>
 
-      <div class="pt-3 border-t border-[var(--zest-border)] flex items-center justify-between gap-2">
-        <button
-          type="button"
-          class="flex-1 flex items-center gap-2 px-3 py-2 rounded-[var(--zest-radius-control)] text-xs text-[var(--zest-fg-muted)] hover:bg-[var(--zest-surface-2)] cursor-pointer"
-          title="切换界面风格"
-          @click="cycleThemeQuick"
-        >
-          <Palette class="w-3.5 h-3.5 text-[var(--zest-primary)]" />
-          <span class="truncate">风格: {{ themeStyle }}</span>
-        </button>
-        <button
-          type="button"
-          class="w-9 h-9 rounded-[var(--zest-radius-control)] flex items-center justify-center text-[var(--zest-fg-muted)] hover:bg-[var(--zest-surface-2)] cursor-pointer"
-          :aria-label="masked ? '显示金额' : '隐藏金额'"
-          @click="handleToggleMask"
-        >
-          <EyeOff v-if="masked" class="w-4 h-4" />
-          <Eye v-else class="w-4 h-4" />
-        </button>
+      <div class="pt-3 border-t border-[var(--zest-border)]">
+        <UiSegmentedControl
+          v-model="sidebarColorMode"
+          :options="colorModeOptions"
+          size="sm"
+          aria-label="侧边栏明暗模式切换"
+        />
       </div>
     </aside>
 

@@ -202,7 +202,6 @@ async function handleChangePassword() {
               :style="{ backgroundColor: color }"
             />
           </div>
-          <p class="text-[11px] text-[var(--zest-fg-muted)] leading-snug">{{ item.subtitle }}</p>
         </button>
       </div>
 

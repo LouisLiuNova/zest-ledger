@@ -34,6 +34,17 @@ const { openQuickAdd } = useQuickAdd();
 
 const viewMode = ref<'list' | 'calendar'>('list');
 const selectedMonth = ref(getCurrentYearMonth());
+const initialBounds = getMonthBounds(selectedMonth.value);
+const filterStartDate = ref<string>(
+  typeof route.query.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.startDate)
+    ? route.query.startDate
+    : initialBounds.startDate,
+);
+const filterEndDate = ref<string>(
+  typeof route.query.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.endDate)
+    ? route.query.endDate
+    : initialBounds.endDate,
+);
 const filterType = ref<string>('');
 const filterAccountId = ref<string>('');
 const filterCategoryId = ref<string>('');
@@ -135,14 +146,13 @@ function getSignedAmountForDisplay(row: TxRow): { text: string; colorClass: stri
 async function fetchTransactions() {
   loading.value = true;
   try {
-    const bounds = selectedMonth.value ? getMonthBounds(selectedMonth.value) : null;
     const res = await api.get<{
       items: TxRow[];
       total: number;
       summary: { totalExpense: number; totalIncome: number; net: number };
     }>('/api/v1/transactions', {
-      startDate: bounds?.startDate,
-      endDate: bounds?.endDate,
+      startDate: filterStartDate.value || undefined,
+      endDate: filterEndDate.value || undefined,
       type: filterType.value || undefined,
       accountId: filterAccountId.value || undefined,
       categoryId: filterCategoryId.value || undefined,
@@ -210,7 +220,7 @@ async function handleDelete(row: TxRow) {
   }
 }
 
-watch([selectedMonth, filterType, filterAccountId, filterCategoryId], () => {
+watch([filterStartDate, filterEndDate, filterType, filterAccountId, filterCategoryId], () => {
   page.value = 1;
   void fetchTransactions();
 });
@@ -268,42 +278,52 @@ onMounted(async () => {
 
     <!-- 多维筛选栏 -->
     <UiCard glass class="!p-3">
-      <div class="grid grid-cols-2 md:grid-cols-5 gap-2 items-center">
-        <input
-          v-model="selectedMonth"
-          type="month"
-          class="w-full h-9 px-3 zest-control bg-[var(--zest-surface)] text-xs text-[var(--zest-fg)] outline-none focus:ring-2 focus:ring-[var(--zest-primary)]"
-        />
-        <UiSelect
-          v-model="filterType"
-          :options="TYPE_FILTER_OPTIONS"
-          aria-label="按交易类型筛选"
-        />
-        <UiSelect
-          v-model="filterAccountId"
-          :options="accountFilterOptions"
-          aria-label="按账户筛选"
-        />
-        <UiSelect
-          v-model="filterCategoryId"
-          :options="categoryFilterOptions"
-          aria-label="按分类筛选"
-        />
-        <form class="col-span-2 md:col-span-1 flex gap-1.5" @submit.prevent="fetchTransactions">
-          <input
-            v-model="filterQuery"
-            type="text"
-            placeholder="搜索备注..."
-            class="flex-1 min-w-0 h-9 px-3 zest-control bg-[var(--zest-surface)] text-xs text-[var(--zest-fg)] placeholder:text-[var(--zest-fg-muted)] outline-none focus:ring-2 focus:ring-[var(--zest-primary)]"
+      <div class="flex flex-wrap lg:flex-nowrap gap-2 items-center">
+        <div class="shrink-0">
+          <UiDateRangePicker
+            v-if="viewMode === 'list'"
+            v-model:start-date="filterStartDate"
+            v-model:end-date="filterEndDate"
+            aria-label="筛选流水日期区间"
           />
-          <button
-            type="submit"
-            class="w-9 h-9 zest-control bg-[var(--zest-surface-2)] hover:border-[var(--zest-primary)]/60 flex items-center justify-center cursor-pointer transition-colors shrink-0"
-            aria-label="筛选"
-          >
-            <Search class="w-3.5 h-3.5" />
-          </button>
-        </form>
+          <UiMonthPicker
+            v-else
+            v-model="selectedMonth"
+            aria-label="选择月历月份"
+          />
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 flex-1 min-w-0 w-full">
+          <UiSelect
+            v-model="filterType"
+            :options="TYPE_FILTER_OPTIONS"
+            aria-label="按交易类型筛选"
+          />
+          <UiSelect
+            v-model="filterAccountId"
+            :options="accountFilterOptions"
+            aria-label="按账户筛选"
+          />
+          <UiSelect
+            v-model="filterCategoryId"
+            :options="categoryFilterOptions"
+            aria-label="按分类筛选"
+          />
+          <form class="flex gap-1.5" @submit.prevent="fetchTransactions">
+            <input
+              v-model="filterQuery"
+              type="text"
+              placeholder="搜索备注..."
+              class="flex-1 min-w-0 h-9 px-3 zest-control bg-[var(--zest-surface)] text-xs text-[var(--zest-fg)] placeholder:text-[var(--zest-fg-muted)] outline-none focus:ring-2 focus:ring-[var(--zest-primary)]"
+            />
+            <button
+              type="submit"
+              class="w-9 h-9 zest-control bg-[var(--zest-surface-2)] hover:border-[var(--zest-primary)]/60 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+              aria-label="筛选"
+            >
+              <Search class="w-3.5 h-3.5" />
+            </button>
+          </form>
+        </div>
       </div>
     </UiCard>
 
