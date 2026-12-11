@@ -3,6 +3,7 @@ import { ERROR_CODES } from '@zest/shared';
 import { ZodError } from 'zod';
 import type { AppConfig } from './config.js';
 import type { DbContext } from './db/client.js';
+import { authMiddleware } from './middleware/auth.js';
 import { requestLoggerMiddleware } from './middleware/logger.js';
 import { securityHeadersMiddleware } from './middleware/security-headers.js';
 import { createAccountGroupsRouter } from './routes/account-groups.js';
@@ -124,7 +125,10 @@ export function createApp(options: CreateAppOptions): OpenAPIHono<AppBindings> {
   app.route('/api/v1/dashboard', createDashboardRouter(deps));
   app.route('/api/v1/analytics', createAnalyticsRouter(deps));
 
-  // OpenAPI 3.1 规范文档
+  // OpenAPI 3.1 规范文档（生产环境需登录后访问）
+  if (options.config.isProduction) {
+    app.use('/api/v1/openapi.json', authMiddleware(deps.dbCtx, deps.config));
+  }
   app.doc('/api/v1/openapi.json', {
     openapi: '3.1.0',
     info: {

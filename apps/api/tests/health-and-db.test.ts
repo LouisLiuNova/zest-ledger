@@ -128,4 +128,34 @@ describe('API bootstrap, SQLite WAL and static hoster', () => {
 
     dbCtx.close();
   });
+
+  test('requires authentication for /api/v1/openapi.json in production and blocks sibling prefix static traversal', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zest-prod-sec-'));
+    tmpDirs.push(dir);
+    const dbPath = path.join(dir, 'zest.sqlite3');
+    const staticDir = path.join(dir, 'public');
+    const siblingDir = path.join(dir, 'public-secret');
+    fs.mkdirSync(staticDir, { recursive: true });
+    fs.mkdirSync(siblingDir, { recursive: true });
+    fs.writeFileSync(path.join(staticDir, 'index.html'), '<!doctype html><html><body>Zest</body></html>');
+    fs.writeFileSync(path.join(siblingDir, 'leak.txt'), 'secret');
+
+    const config = loadConfig({
+      NODE_ENV: 'production',
+      ZEST_DB_PATH: dbPath,
+      ZEST_STATIC_DIR: staticDir,
+      ZEST_LOG_LEVEL: 'silent',
+    });
+    const dbCtx = createDb(dbPath);
+    runMigrations(dbCtx);
+    const app = createApp({ config, dbCtx });
+
+    const unauthOpenapi = await app.request('/api/v1/openapi.json');
+    expect(unauthOpenapi.status).toBe(401);
+
+    const traversal = await app.request('/../public-secret/leak.txt');
+    expect(traversal.status).toBe(404);
+
+    dbCtx.close();
+  });
 });
