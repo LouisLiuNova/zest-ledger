@@ -3,6 +3,7 @@ import type { ColorMode, ExpenseColorScheme } from '@zest/shared';
 import { Monitor, Moon, Sun, Check, LayoutGrid } from 'lucide-vue-next';
 import { HOME_LAYOUT_OPTIONS, THEME_OPTIONS } from '~/composables/useTheme';
 import { ICON_PACK_OPTIONS } from '~/utils/iconCatalog';
+import HomeLayoutPreview from './HomeLayoutPreview.vue';
 
 const { themeStyle, colorMode, expenseColorScheme, iconPack, homeLayout } = useTheme();
 const { updatePreferences } = usePreferenceSync();
@@ -132,7 +133,7 @@ const expenseSchemeModel = computed({
       </div>
     </UiCard>
 
-    <!-- 3. 首页布局切换（保留 A / C / E / F 四套轻量方案） -->
+    <!-- 3. 首页总览布局切换 -->
     <UiCard glass class="space-y-4">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
@@ -147,8 +148,9 @@ const expenseSchemeModel = computed({
           v-for="layout in HOME_LAYOUT_OPTIONS"
           :key="layout.id"
           type="button"
+          :aria-pressed="homeLayout === layout.id"
           :data-testid="`home-layout-${layout.id}`"
-          class="text-left p-3.5 zest-control transition-all cursor-pointer flex flex-col justify-between gap-2"
+          class="group text-left p-3 zest-control transition-all cursor-pointer flex flex-col gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zest-primary)]"
           :class="
             homeLayout === layout.id
               ? 'ring-2 ring-[var(--zest-primary)] bg-[var(--zest-primary-soft)]'
@@ -156,11 +158,14 @@ const expenseSchemeModel = computed({
           "
           @click="updatePreferences({ homeLayout: layout.id })"
         >
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-bold text-sm">{{ layout.name }}</span>
-            <Check v-if="homeLayout === layout.id" class="w-4 h-4 text-[var(--zest-primary)] shrink-0" />
+          <HomeLayoutPreview :layout="layout.id" :active="homeLayout === layout.id" />
+          <div class="space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-sm truncate">{{ layout.name }}</span>
+              <Check v-if="homeLayout === layout.id" class="w-4 h-4 text-[var(--zest-primary)] shrink-0" />
+            </div>
+            <div class="text-xs text-[var(--zest-fg-muted)] leading-snug">{{ layout.desc }}</div>
           </div>
-          <div class="text-xs text-[var(--zest-fg-muted)] leading-snug">{{ layout.desc }}</div>
         </button>
       </div>
     </UiCard>

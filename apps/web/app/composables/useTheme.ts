@@ -11,10 +11,10 @@ export const HOME_LAYOUT_OPTIONS: ReadonlyArray<{
   name: string;
   desc: string;
 }> = [
-  { id: 'bento', name: 'A · 四维 Bento 驾驶舱', desc: '四维等宽可点卡片 + 预算主力 + 最近流水' },
-  { id: 'command', name: 'C · 精简指挥中心', desc: '资产状态条 + 进度四维卡 + 高密度明细' },
-  { id: 'split', name: 'E · 左右主从分栏', desc: '左常驻四维导览 + 右实时详情主面板' },
-  { id: 'zen', name: 'F · 禅意留白日报', desc: '舒适单列留白 + 自然语言预算聚焦' },
+  { id: 'bento', name: '四维 Bento 驾驶舱', desc: '四维等宽可点卡片 + 预算主力 + 最近流水' },
+  { id: 'command', name: '精简指挥中心', desc: '资产状态条 + 进度四维卡 + 高密度明细' },
+  { id: 'split', name: '左右主从分栏', desc: '左常驻四维导览 + 右实时详情主面板' },
+  { id: 'zen', name: '禅意留白日报', desc: '舒适单列留白 + 自然语言预算聚焦' },
 ];
 
 export const THEME_OPTIONS: ReadonlyArray<{
