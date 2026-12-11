@@ -36,7 +36,9 @@ docker compose exec app bun run cli verify-ledger
 
 | 变量名 | 默认值 | 说明 |
 | --- | --- | --- |
-| `ZEST_PORT` | `3000` | 服务监听端口 |
+| `ZEST_BIND_HOST` | `127.0.0.1` | Docker Compose 宿主机绑定地址（启用 Caddy/Nginx 时保持 `127.0.0.1` 避免绕过 HTTPS 网关；局域网直连可设为 `0.0.0.0`） |
+| `ZEST_LISTEN_PORT` | `3000` | Docker Compose 宿主机映射端口 |
+| `ZEST_PORT` | `3000` | 容器内服务监听端口 |
 | `ZEST_DB_PATH` | `./data/zest.sqlite3` | SQLite 数据库路径 |
 | `ZEST_PUBLIC_ORIGIN` | `http://localhost:3000` | 逗号分隔的允许 Origin 白名单（用于写操作防 CSRF） |
 | `ZEST_TRUST_PROXY` | `false` | 置于 Caddy/Nginx 后时设为 `true` |

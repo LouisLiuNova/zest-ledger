@@ -7,7 +7,7 @@ services:
     container_name: zest-ledger
     restart: unless-stopped
     ports:
-      - "${ZEST_LISTEN_PORT:-3000}:3000"
+      - "${ZEST_BIND_HOST:-127.0.0.1}:${ZEST_LISTEN_PORT:-3000}:3000"
     environment:
       NODE_ENV: production
       ZEST_PORT: 3000
