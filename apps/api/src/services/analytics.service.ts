@@ -88,10 +88,14 @@ export function getCategoryBreakdown(
     {
       categoryId: string;
       name: string;
+      icon: string;
       color: string;
       amount: number;
       count: number;
-      children: Map<string, { categoryId: string; name: string; color: string; amount: number; count: number }>;
+      children: Map<
+        string,
+        { categoryId: string; name: string; icon: string; color: string; amount: number; count: number }
+      >;
     }
   >();
 
@@ -101,6 +105,7 @@ export function getCategoryBreakdown(
     const parent = cat?.parentId ? catMap.get(cat.parentId) : cat;
     const parentId = parent?.id ?? 'uncategorized';
     const parentName = parent?.name ?? '未分类';
+    const parentIcon = parent?.icon ?? 'tag';
     const parentColor = parent?.color ?? '#64748B';
 
     let pBucket = parentAgg.get(parentId);
@@ -108,6 +113,7 @@ export function getCategoryBreakdown(
       pBucket = {
         categoryId: parentId,
         name: parentName,
+        icon: parentIcon,
         color: parentColor,
         amount: 0,
         count: 0,
@@ -124,6 +130,7 @@ export function getCategoryBreakdown(
         cBucket = {
           categoryId: cat.id,
           name: cat.name,
+          icon: cat.icon,
           color: cat.color,
           amount: 0,
           count: 0,
@@ -138,6 +145,7 @@ export function getCategoryBreakdown(
         directBucket = {
           categoryId: parent.id,
           name: `${parent.name}（直接记账）`,
+          icon: parent.icon,
           color: parent.color,
           amount: 0,
           count: 0,
@@ -154,6 +162,7 @@ export function getCategoryBreakdown(
     .map((p) => ({
       categoryId: p.categoryId,
       name: p.name,
+      icon: p.icon,
       color: p.color,
       amount: p.amount,
       count: p.count,

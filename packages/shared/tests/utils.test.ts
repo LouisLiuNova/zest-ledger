@@ -6,6 +6,8 @@ import {
   formatFenToYuan,
   formatSignedFen,
   getMonthBounds,
+  getWeekBounds,
+  getYearBounds,
   hasPendingOperator,
   listMonthsBack,
   parseYuanToFen,
@@ -79,6 +81,19 @@ describe('date & recurring utilities', () => {
       '2026-01',
       '2026-02',
     ]);
+    expect(getWeekBounds('2026-12-11')).toEqual({
+      startDate: '2026-12-07',
+      endDate: '2026-12-13',
+    });
+    expect(getWeekBounds('2026-12-13')).toEqual({
+      startDate: '2026-12-07',
+      endDate: '2026-12-13',
+    });
+    expect(getYearBounds(2026)).toEqual({
+      year: 2026,
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+    });
   });
 
   test('clamps monthly and yearly recurring dates at month end', () => {

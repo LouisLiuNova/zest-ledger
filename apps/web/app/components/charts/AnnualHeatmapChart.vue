@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { formatFenToYuan } from '@zest/shared';
-import type { EChartsCoreOption } from 'echarts/core';
+import { CalendarHeatmap } from 'vue3-calendar-heatmap';
+import 'vue3-calendar-heatmap/dist/style.css';
+import 'tippy.js/dist/tippy.css';
 
 const props = defineProps<{
   data: {
@@ -16,61 +18,79 @@ const props = defineProps<{
 const { displayAmount, masked } = usePrivacyMask();
 const { resolvedDark } = useTheme();
 
-const option = computed<EChartsCoreOption | null>(() => {
-  if (!props.data || props.data.days.length === 0) return null;
-  const maxVal = Math.max(1000, props.data.maxDayAmount);
+const heatmapValues = computed(() =>
+  (props.data?.days ?? []).map((d) => ({
+    date: d.date,
+    count: d.amount,
+  })),
+);
 
-  return {
-    tooltip: {
-      position: 'top',
-      formatter: (p: { value: [string, number] }) => {
-        const [date, amt] = p.value;
-        return masked.value ? `${date}: ¥••••` : `${date}: ¥${formatFenToYuan(amt)}`;
-      },
-    },
-    visualMap: {
-      min: 0,
-      max: maxVal,
-      show: false,
-      inRange: {
-        color: resolvedDark.value
-          ? ['#1F2937', '#7C2D12', '#C2410C', '#EA580C', '#FF6B4A']
-          : ['#F3EFE8', '#FED7AA', '#FB923C', '#F97316', '#EA580C'],
-      },
-    },
-    calendar: {
-      top: 24,
-      left: 30,
-      right: 12,
-      bottom: 8,
-      cellSize: ['auto', 14],
-      range: String(props.data.year),
-      itemStyle: {
-        borderWidth: 2,
-        borderColor: resolvedDark.value ? '#1F1D1B' : '#FFFFFF',
-      },
-      yearLabel: { show: false },
-      monthLabel: { fontSize: 10 },
-      dayLabel: { fontSize: 10, firstDay: 1 },
-    },
-    series: [
-      {
-        type: 'heatmap',
-        coordinateSystem: 'calendar',
-        data: props.data.days.map((d) => [d.date, d.amount]),
-      },
-    ],
-  };
-});
+const endDate = computed(() => `${props.data?.year ?? new Date().getFullYear()}-12-31`);
+
+const rangeColor = computed(() =>
+  resolvedDark.value
+    ? ['#1E222D', '#4C2117', '#7C2D12', '#C2410C', '#EA580C', '#FF785A']
+    : ['#EFECE6', '#FED7AA', '#FDBA74', '#FB923C', '#F97316', '#EA580C'],
+);
+
+const cnLocale = {
+  months: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+  days: ['日', '一', '二', '三', '四', '五', '六'],
+  on: '于',
+  less: '少',
+  more: '多',
+};
+
+function formatHeatmapTooltip(item: { date: Date; count?: number }) {
+  const dt = item.date;
+  const dateStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
+    dt.getDate(),
+  ).padStart(2, '0')}`;
+  if (!item.count) return `${dateStr} · 无消费`;
+  return masked.value ? `${dateStr} · 消费 ¥••••` : `${dateStr} · 消费 ¥${formatFenToYuan(item.count)}`;
+}
 </script>
 
 <template>
-  <div class="space-y-3">
+  <div class="space-y-3" data-testid="annual-heatmap-wrapper">
     <div v-if="data" class="flex flex-wrap items-center gap-4 text-xs text-[var(--zest-fg-muted)]">
-      <span>{{ data.year }} 年度消费总额 <strong class="text-[var(--zest-fg)] tabular-nums">{{ displayAmount(data.totalAmount) }}</strong></span>
+      <span>{{ data.year }} 年度消费 <strong class="text-[var(--zest-fg)] tabular-nums">{{ displayAmount(data.totalAmount) }}</strong></span>
       <span>有支出天数 <strong class="text-[var(--zest-fg)] tabular-nums">{{ data.activeDays }}</strong> 天</span>
       <span>零消费天数 <strong class="text-emerald-600 dark:text-emerald-400 tabular-nums">{{ data.zeroExpenseDays }}</strong> 天</span>
     </div>
-    <ChartsEChartCanvas :option="option" height-class="h-44" empty-text="暂无年度消费记录" />
+
+    <div v-if="!data || data.days.length === 0" class="py-10 text-center text-xs text-[var(--zest-fg-muted)]">
+      暂无年度消费记录
+    </div>
+
+    <div v-else class="zest-heatmap overflow-x-auto py-1">
+      <CalendarHeatmap
+        :values="heatmapValues"
+        :end-date="endDate"
+        :max="Math.max(1000, data.maxDayAmount)"
+        :range-color="rangeColor"
+        :dark-mode="resolvedDark"
+        :round="2"
+        :locale="cnLocale"
+        :tooltip="true"
+        :tooltip-formatter="formatHeatmapTooltip"
+      />
+    </div>
   </div>
 </template>
+
+<style scoped>
+.zest-heatmap :deep(.vch__container) {
+  min-width: 640px;
+}
+.zest-heatmap :deep(.vch__month__label),
+.zest-heatmap :deep(.vch__day__label),
+.zest-heatmap :deep(.vch__legend) {
+  fill: var(--zest-fg-muted);
+  color: var(--zest-fg-muted);
+  font-size: 11px;
+}
+.zest-heatmap :deep(.vch__day__square) {
+  outline: none;
+}
+</style>

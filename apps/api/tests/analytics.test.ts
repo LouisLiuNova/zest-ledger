@@ -156,10 +156,21 @@ describe('Dashboard & 9 MVP analytics views', () => {
     const dashJson = (await dashRes.json()) as {
       cashflow: { expense: number; income: number };
       netWorth: { netWorth: number };
+      periods: {
+        today: { expense: number };
+        week: { expense: number };
+        month: { expense: number; count: number };
+        year: { expense: number; income: number };
+      };
     };
     expect(dashJson.cashflow.expense).toBe(5000);
     expect(dashJson.cashflow.income).toBe(0);
     expect(dashJson.netWorth.netWorth).toBe(845000);
+    expect(dashJson.periods.month.expense).toBe(5000);
+    expect(dashJson.periods.month.count).toBe(1);
+    expect(dashJson.periods.year.expense).toBeGreaterThanOrEqual(5000);
+    expect(typeof dashJson.periods.today.expense).toBe('number');
+    expect(typeof dashJson.periods.week.expense).toBe('number');
 
     // 验证其余 8 个端点全部 200 返回正确结构
     const endpoints = [

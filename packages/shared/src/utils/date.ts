@@ -177,3 +177,25 @@ export function getWeekdayFromBizDate(bizDate: string): number {
   const { year, month, day } = parseBizDate(bizDate);
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay(); // 0=周日 .. 6=周六
 }
+
+/**
+ * 获取 bizDate 所在自然周的周一到周日范围
+ */
+export function getWeekBounds(bizDate: string): { startDate: string; endDate: string } {
+  const weekday = getWeekdayFromBizDate(bizDate); // 0=周日, 1=周一 .. 6=周六
+  const offsetToMonday = weekday === 0 ? -6 : 1 - weekday;
+  const startDate = addDaysToBizDate(bizDate, offsetToMonday);
+  const endDate = addDaysToBizDate(startDate, 6);
+  return { startDate, endDate };
+}
+
+/**
+ * 获取自然年的起止日期
+ */
+export function getYearBounds(year: number): { year: number; startDate: string; endDate: string } {
+  return {
+    year,
+    startDate: `${String(year).padStart(4, '0')}-01-01`,
+    endDate: `${String(year).padStart(4, '0')}-12-31`,
+  };
+}

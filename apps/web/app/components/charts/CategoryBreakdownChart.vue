@@ -33,6 +33,7 @@ const props = defineProps<{
 const { displayAmount, masked } = usePrivacyMask();
 const { categories } = useLedgerData();
 const selectedParent = ref<CategoryBreakdownItem | null>(null);
+const replayCounter = ref(0);
 
 function resolveIcon(catId: string, provided?: string) {
   if (provided) return provided;
@@ -43,8 +44,13 @@ watch(
   () => props.data,
   () => {
     selectedParent.value = null;
+    replayCounter.value += 1;
   },
 );
+
+watch(selectedParent, () => {
+  replayCounter.value += 1;
+});
 
 const activeList = computed(() => {
   if (!props.data) return [];
@@ -70,10 +76,17 @@ const chartOption = computed<EChartsCoreOption | null>(() => {
     series: [
       {
         type: 'pie',
-        radius: ['48%', '76%'],
+        radius: ['50%', '78%'],
         center: ['50%', '50%'],
+        animationType: 'expansion',
+        animationDuration: 650,
+        animationEasing: 'cubicOut',
         itemStyle: { borderRadius: 6 },
         label: { show: false },
+        emphasis: {
+          scale: true,
+          scaleSize: 6,
+        },
         data: source.map((item) => ({
           name: item.name,
           value: item.amount,
@@ -100,14 +113,14 @@ function handleSliceClick(params: unknown) {
         <button
           v-if="selectedParent"
           type="button"
-          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-[var(--zest-surface-2)] cursor-pointer"
+          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-[var(--zest-surface-2)] hover:bg-[var(--zest-primary-soft)] cursor-pointer transition-colors"
           @click="selectedParent = null"
         >
           <ArrowLeft class="w-3.5 h-3.5" />
-          <span>返回一级分类</span>
+          <span>返回上级</span>
         </button>
-        <span class="text-xs text-[var(--zest-fg-muted)]">
-          {{ selectedParent ? `${selectedParent.name} 二级构成` : '点击环形或列表下钻二级分类' }}
+        <span class="text-xs font-medium text-[var(--zest-fg-muted)]">
+          {{ selectedParent ? `${selectedParent.name} · 二级明细` : '一级分类占比' }}
         </span>
       </div>
       <span class="text-sm font-bold tabular-nums">
@@ -118,6 +131,7 @@ function handleSliceClick(params: unknown) {
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
       <ChartsEChartCanvas
         :option="chartOption"
+        :replay-key="`${data?.type || 'expense'}-${selectedParent?.categoryId || 'root'}-${replayCounter}`"
         height-class="h-56"
         empty-text="该时段暂无分类流水"
         @chart-click="handleSliceClick"
@@ -128,27 +142,27 @@ function handleSliceClick(params: unknown) {
           v-for="item in activeList"
           :key="item.categoryId"
           type="button"
-          class="w-full text-left p-2.5 zest-control bg-[var(--zest-surface)] hover:bg-[var(--zest-surface-2)] space-y-1.5 cursor-pointer"
+          class="w-full text-left p-2.5 zest-control bg-[var(--zest-surface)] hover:bg-[var(--zest-surface-2)] space-y-1.5 cursor-pointer transition-colors"
           @click="!selectedParent && (selectedParent = item as CategoryBreakdownItem)"
         >
           <div class="flex items-center justify-between text-xs">
-            <span class="font-semibold flex items-center gap-2">
+            <span class="font-semibold flex items-center gap-2 min-w-0">
               <UiCategoryIcon
                 :icon="resolveIcon(item.categoryId, item.icon)"
                 :color="item.color"
                 :name="item.name"
                 size="xs"
               />
-              <span>{{ item.name }}</span>
-              <span class="text-[var(--zest-fg-muted)]">({{ item.count }}笔)</span>
+              <span class="truncate">{{ item.name }}</span>
+              <span class="text-[var(--zest-fg-muted)] shrink-0">({{ item.count }}笔)</span>
             </span>
-            <span class="font-bold tabular-nums">
+            <span class="font-bold tabular-nums shrink-0">
               {{ displayAmount(item.amount) }} · {{ Math.round(item.ratio * 100) }}%
             </span>
           </div>
           <div class="h-1.5 rounded-full bg-[var(--zest-surface-2)] overflow-hidden">
             <div
-              class="h-full rounded-full"
+              class="h-full rounded-full transition-[width] duration-500 ease-out"
               :style="{ width: `${Math.max(4, Math.round(item.ratio * 100))}%`, backgroundColor: item.color }"
             />
           </div>

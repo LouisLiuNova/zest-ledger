@@ -13,9 +13,17 @@ const props = defineProps<{
 }>();
 
 const { masked } = usePrivacyMask();
+const { resolvedDark } = useTheme();
+
+function readLabelColor() {
+  if (!import.meta.client) return '#1F1B18';
+  return getComputedStyle(document.documentElement).getPropertyValue('--zest-fg').trim() || '#EAEAF0';
+}
 
 const option = computed<EChartsCoreOption | null>(() => {
   if (!props.data || props.data.nodes.length === 0 || props.data.links.length === 0) return null;
+  void resolvedDark.value;
+  const labelColor = readLabelColor();
 
   return {
     tooltip: {
@@ -32,15 +40,25 @@ const option = computed<EChartsCoreOption | null>(() => {
     series: [
       {
         type: 'sankey',
-        left: 10,
-        right: 90,
-        top: 10,
-        bottom: 10,
-        nodeWidth: 16,
-        nodeGap: 10,
+        left: 12,
+        right: 118,
+        top: 12,
+        bottom: 12,
+        nodeWidth: 14,
+        nodeGap: 14,
+        layoutIterations: 32,
         emphasis: { focus: 'adjacency' },
-        lineStyle: { color: 'gradient', curveness: 0.5, opacity: 0.35 },
-        label: { fontSize: 11 },
+        lineStyle: {
+          color: 'gradient',
+          curveness: 0.5,
+          opacity: resolvedDark.value ? 0.34 : 0.3,
+        },
+        label: {
+          fontSize: 12,
+          color: labelColor,
+          textBorderWidth: 0,
+          textShadowBlur: 0,
+        },
         data: props.data.nodes,
         links: props.data.links,
       },

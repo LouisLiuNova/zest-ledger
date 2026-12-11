@@ -1,5 +1,17 @@
 <script setup lang="ts">
-import { getMonthBounds, getWeekdayFromBizDate } from '@zest/shared';
+import { parseDate, type DateValue } from '@internationalized/date';
+import {
+  CalendarCell,
+  CalendarCellTrigger,
+  CalendarGrid,
+  CalendarGridBody,
+  CalendarGridHead,
+  CalendarGridRow,
+  CalendarHeadCell,
+  CalendarHeader,
+  CalendarHeading,
+  CalendarRoot,
+} from 'reka-ui';
 
 const props = defineProps<{
   month: string;
@@ -31,11 +43,41 @@ const dayTransactions = ref<
 >([]);
 const loadingDay = ref(false);
 
-const leadingBlanks = computed(() => {
-  const firstDay = `${props.month}-01`;
-  // 周一为第一列 (0..6)
-  const w = getWeekdayFromBizDate(firstDay);
-  return (w + 6) % 7;
+const dayStatMap = computed(() => {
+  const map = new Map<string, { expense: number; income: number; count: number }>();
+  for (const d of calendarData.value?.days ?? []) {
+    map.set(d.bizDate, { expense: d.expense, income: d.income, count: d.count });
+  }
+  return map;
+});
+
+const placeholderDate = computed<DateValue>(() => {
+  try {
+    if (/^\d{4}-\d{2}$/.test(props.month)) {
+      return parseDate(`${props.month}-01`);
+    }
+  } catch {
+    // ignore
+  }
+  return parseDate('2026-12-01');
+});
+
+const calendarModel = computed<DateValue | undefined>({
+  get: () => {
+    try {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(selectedDate.value)) {
+        return parseDate(selectedDate.value);
+      }
+    } catch {
+      // ignore
+    }
+    return undefined;
+  },
+  set: (val) => {
+    if (val) {
+      void selectDay(val.toString());
+    }
+  },
 });
 
 async function loadCalendar() {
@@ -92,52 +134,89 @@ watch([() => props.month, () => props.accountId], loadCalendar, { immediate: tru
 <template>
   <div class="space-y-4">
     <div v-if="calendarData" class="flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div class="font-semibold">{{ month }} 月历账单</div>
+      <div class="font-semibold text-[var(--zest-fg-muted)]">{{ month }} 收支总览</div>
       <div class="flex items-center gap-3 tabular-nums">
-        <span class="text-[var(--zest-expense)]">支 {{ displayAmount(calendarData.totalExpense) }}</span>
-        <span class="text-[var(--zest-income)]">收 {{ displayAmount(calendarData.totalIncome) }}</span>
+        <span class="text-[var(--zest-expense)] font-semibold">支 {{ displayAmount(calendarData.totalExpense) }}</span>
+        <span class="text-[var(--zest-income)] font-semibold">收 {{ displayAmount(calendarData.totalIncome) }}</span>
       </div>
     </div>
 
-    <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-[var(--zest-fg-muted)]">
-      <div>一</div>
-      <div>二</div>
-      <div>三</div>
-      <div>四</div>
-      <div>五</div>
-      <div>六</div>
-      <div>日</div>
-    </div>
+    <CalendarRoot
+      v-slot="{ grid, weekDays }"
+      v-model="calendarModel"
+      :placeholder="placeholderDate"
+      locale="zh-CN"
+      :week-starts-on="1"
+      class="space-y-2"
+    >
+      <CalendarHeader class="hidden">
+        <CalendarHeading />
+      </CalendarHeader>
 
-    <div v-if="calendarData" class="grid grid-cols-7 gap-1.5" data-testid="calendar-grid">
-      <div v-for="b in leadingBlanks" :key="`blank-${b}`" class="h-16 md:h-20" />
-      <button
-        v-for="day in calendarData.days"
-        :key="day.bizDate"
-        type="button"
-        :data-testid="`calendar-day-${day.bizDate}`"
-        class="h-16 md:h-20 p-1.5 rounded-[12px] border text-left flex flex-col justify-between cursor-pointer transition-all"
-        :class="
-          selectedDate === day.bizDate
-            ? 'border-[var(--zest-primary)] bg-[var(--zest-primary-soft)] ring-1 ring-[var(--zest-primary)]'
-            : 'border-[var(--zest-border)] bg-[var(--zest-surface)] hover:bg-[var(--zest-surface-2)]'
-        "
-        @click="selectDay(day.bizDate)"
-      >
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold tabular-nums">{{ Number(day.bizDate.slice(8, 10)) }}</span>
-          <span v-if="day.count > 0" class="w-1.5 h-1.5 rounded-full bg-[var(--zest-primary)]" />
-        </div>
-        <div class="space-y-0.5 text-[10px] tabular-nums leading-tight overflow-hidden">
-          <div v-if="day.expense > 0" class="text-[var(--zest-expense)] truncate">
-            -{{ displayAmount(day.expense, { withSymbol: false }) }}
-          </div>
-          <div v-if="day.income > 0" class="text-[var(--zest-income)] truncate">
-            +{{ displayAmount(day.income, { withSymbol: false }) }}
-          </div>
-        </div>
-      </button>
-    </div>
+      <CalendarGrid v-for="gridMonth in grid" :key="gridMonth.value.toString()" class="w-full border-collapse">
+        <CalendarGridHead>
+          <CalendarGridRow class="grid grid-cols-7 gap-1 mb-1">
+            <CalendarHeadCell
+              v-for="day in weekDays"
+              :key="day"
+              class="text-center text-xs font-semibold text-[var(--zest-fg-muted)] py-1"
+            >
+              {{ day }}
+            </CalendarHeadCell>
+          </CalendarGridRow>
+        </CalendarGridHead>
+
+        <CalendarGridBody class="space-y-1.5" data-testid="calendar-grid">
+          <CalendarGridRow
+            v-for="(weekDates, idx) in gridMonth.rows"
+            :key="idx"
+            class="grid grid-cols-7 gap-1.5"
+          >
+            <CalendarCell
+              v-for="weekDate in weekDates"
+              :key="weekDate.toString()"
+              :date="weekDate"
+              class="min-w-0"
+            >
+              <CalendarCellTrigger
+                :day="weekDate"
+                :month="gridMonth.value"
+                :data-testid="`calendar-day-${weekDate.toString()}`"
+                class="w-full h-16 md:h-20 p-1.5 rounded-[12px] border text-left flex flex-col justify-between cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-[var(--zest-primary)] data-[outside-view]:opacity-25 data-[outside-view]:pointer-events-none"
+                :class="
+                  selectedDate === weekDate.toString()
+                    ? 'border-[var(--zest-primary)] bg-[var(--zest-primary-soft)] ring-1 ring-[var(--zest-primary)]'
+                    : 'border-[var(--zest-border)] bg-[var(--zest-surface)] hover:bg-[var(--zest-surface-2)]'
+                "
+                @click="selectDay(weekDate.toString())"
+              >
+                <div class="flex items-center justify-between w-full">
+                  <span class="text-xs font-bold tabular-nums">{{ weekDate.day }}</span>
+                  <span
+                    v-if="(dayStatMap.get(weekDate.toString())?.count ?? 0) > 0"
+                    class="w-1.5 h-1.5 rounded-full bg-[var(--zest-primary)]"
+                  />
+                </div>
+                <div class="space-y-0.5 text-[11px] tabular-nums leading-tight overflow-hidden w-full">
+                  <div
+                    v-if="(dayStatMap.get(weekDate.toString())?.expense ?? 0) > 0"
+                    class="text-[var(--zest-expense)] truncate"
+                  >
+                    -{{ displayAmount(dayStatMap.get(weekDate.toString())!.expense, { withSymbol: false }) }}
+                  </div>
+                  <div
+                    v-if="(dayStatMap.get(weekDate.toString())?.income ?? 0) > 0"
+                    class="text-[var(--zest-income)] truncate"
+                  >
+                    +{{ displayAmount(dayStatMap.get(weekDate.toString())!.income, { withSymbol: false }) }}
+                  </div>
+                </div>
+              </CalendarCellTrigger>
+            </CalendarCell>
+          </CalendarGridRow>
+        </CalendarGridBody>
+      </CalendarGrid>
+    </CalendarRoot>
 
     <!-- 单日流水联动明细 -->
     <div
@@ -154,7 +233,7 @@ watch([() => props.month, () => props.accountId], loadCalendar, { immediate: tru
         <div
           v-for="tx in dayTransactions"
           :key="tx.id"
-          class="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-[10px] bg-[var(--zest-surface)]"
+          class="flex items-center justify-between text-xs px-2.5 py-2 rounded-[10px] bg-[var(--zest-surface)]"
         >
           <div class="flex items-center gap-2 truncate min-w-0">
             <UiCategoryIcon

@@ -14,10 +14,27 @@ const props = defineProps<{
   } | null;
 }>();
 
-const { masked } = usePrivacyMask();
+const { displayAmount, masked } = usePrivacyMask();
+const { resolvedDark } = useTheme();
+
+function readTokens() {
+  if (!import.meta.client) {
+    return { surface: '#FFFFFF', surface2: '#F3EFE8', fg: '#1F1B18', border: 'rgba(31,27,24,0.1)' };
+  }
+  const style = getComputedStyle(document.documentElement);
+  return {
+    surface: style.getPropertyValue('--zest-surface').trim() || '#FFFFFF',
+    surface2: style.getPropertyValue('--zest-surface-2').trim() || '#F3EFE8',
+    fg: style.getPropertyValue('--zest-fg').trim() || '#1F1B18',
+    border: style.getPropertyValue('--zest-border').trim() || 'rgba(31,27,24,0.1)',
+  };
+}
 
 const option = computed<EChartsCoreOption | null>(() => {
   if (!props.data || props.data.tree.length === 0) return null;
+  void resolvedDark.value;
+  const t = readTokens();
+  const total = Math.max(1, props.data.totalPositiveAssets);
 
   return {
     tooltip: {
@@ -30,14 +47,19 @@ const option = computed<EChartsCoreOption | null>(() => {
         roam: false,
         nodeClick: false,
         breadcrumb: { show: false },
-        top: 6,
-        bottom: 6,
-        left: 4,
-        right: 4,
+        top: 4,
+        bottom: 4,
+        left: 2,
+        right: 2,
         label: {
           show: true,
-          formatter: (p: { name: string; value: number }) =>
-            masked.value ? `${p.name}` : `${p.name}\n¥${formatFenToYuan(p.value ?? 0)}`,
+          fontSize: 12,
+          color: '#FFFFFF',
+          formatter: (p: { name: string; value: number }) => {
+            const ratio = (p.value ?? 0) / total;
+            if (ratio < 0.08) return '';
+            return masked.value ? `${p.name}` : `${p.name}\n¥${formatFenToYuan(p.value ?? 0)}`;
+          },
         },
         levels: [
           {
@@ -49,13 +71,16 @@ const option = computed<EChartsCoreOption | null>(() => {
               show: true,
               height: 24,
               fontSize: 11,
-              fontWeight: 'bold',
-              padding: [2, 6],
+              fontWeight: 600,
+              color: t.fg,
+              backgroundColor: t.surface2,
+              borderRadius: 6,
+              padding: [2, 8],
             },
-            itemStyle: { borderColor: '#fff', borderWidth: 2, gapWidth: 3 },
+            itemStyle: { borderColor: t.surface, borderWidth: 2, gapWidth: 4, borderRadius: 8 },
           },
           {
-            itemStyle: { borderColor: 'rgba(255,255,255,0.8)', borderWidth: 1, gapWidth: 2 },
+            itemStyle: { borderColor: t.surface, borderWidth: 1, gapWidth: 2, borderRadius: 6 },
           },
         ],
         data: props.data.tree.map((grp) => ({
@@ -74,5 +99,22 @@ const option = computed<EChartsCoreOption | null>(() => {
 </script>
 
 <template>
-  <ChartsEChartCanvas :option="option" height-class="h-64" empty-text="暂无正资产分布数据" />
+  <div class="space-y-3">
+    <ChartsEChartCanvas :option="option" height-class="h-60" empty-text="暂无正资产分布数据" />
+
+    <!-- 分组资产构成清单，补充小额账户细节（避免树图窄块截断） -->
+    <div v-if="data && data.tree.length > 0" class="flex flex-wrap gap-2 pt-1">
+      <div
+        v-for="grp in data.tree"
+        :key="grp.id"
+        class="px-2.5 py-1.5 rounded-[10px] bg-[var(--zest-surface-2)]/70 text-xs flex items-center gap-2 tabular-nums"
+      >
+        <span class="font-semibold">{{ grp.name }}</span>
+        <span class="text-[var(--zest-fg-muted)]">{{ displayAmount(grp.value) }}</span>
+        <span class="text-[var(--zest-primary)] font-semibold">
+          {{ Math.round((grp.value / Math.max(1, data.totalPositiveAssets)) * 100) }}%
+        </span>
+      </div>
+    </div>
+  </div>
 </template>

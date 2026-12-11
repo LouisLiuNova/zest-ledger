@@ -20,6 +20,7 @@ const props = defineProps<{
 }>();
 
 const { displayAmount, masked } = usePrivacyMask();
+const { resolvedDark } = useTheme();
 
 const statusBadge = computed(() => {
   switch (props.data?.paceStatus) {
@@ -38,6 +39,10 @@ const option = computed<EChartsCoreOption | null>(() => {
   if (!props.data || props.data.points.length === 0) return null;
 
   const days = props.data.points.map((p) => `${p.day}日`);
+  const actualColor = resolvedDark.value ? '#FF785A' : '#FF6B4A';
+  const idealColor = resolvedDark.value ? '#34D399' : '#10B981';
+  const projColor = resolvedDark.value ? '#818CF8' : '#6366F1';
+
   return {
     tooltip: {
       trigger: 'axis',
@@ -46,11 +51,10 @@ const option = computed<EChartsCoreOption | null>(() => {
     },
     legend: { top: 0, textStyle: { fontSize: 11 } },
     grid: { left: 48, right: 16, top: 32, bottom: 24 },
-    xAxis: { type: 'category', data: days, axisLabel: { fontSize: 10 } },
+    xAxis: { type: 'category', data: days },
     yAxis: {
       type: 'value',
       axisLabel: {
-        fontSize: 10,
         formatter: (val: number) => (masked.value ? '••' : `${Math.round(val / 100)}`),
       },
     },
@@ -59,9 +63,9 @@ const option = computed<EChartsCoreOption | null>(() => {
         name: '累计消费',
         type: 'line',
         smooth: true,
-        areaStyle: { opacity: 0.18 },
+        areaStyle: { opacity: 0.16 },
         data: props.data.points.map((p) => p.actualCumulative),
-        itemStyle: { color: '#FF6B4A' },
+        itemStyle: { color: actualColor },
       },
       ...(props.data.totalBudget
         ? [
@@ -71,7 +75,7 @@ const option = computed<EChartsCoreOption | null>(() => {
               symbol: 'none',
               lineStyle: { type: 'dashed', width: 2 },
               data: props.data.points.map((p) => p.idealCumulative),
-              itemStyle: { color: '#10B981' },
+              itemStyle: { color: idealColor },
             },
           ]
         : []),
@@ -81,7 +85,7 @@ const option = computed<EChartsCoreOption | null>(() => {
         symbol: 'none',
         lineStyle: { type: 'dotted', width: 2 },
         data: props.data.points.map((p) => p.projectedCumulative),
-        itemStyle: { color: '#6366F1' },
+        itemStyle: { color: projColor },
       },
     ],
   };
