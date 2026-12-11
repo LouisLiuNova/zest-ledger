@@ -72,26 +72,23 @@ test.describe('Zest 轻柚 full E2E verification', () => {
       await expect(page.locator('html')).toHaveAttribute('data-style', style);
       await expect(page.locator('[data-testid^="palette-option-"]')).toHaveCount(6);
       await expect(brandMark).toHaveAttribute('data-logo-style', style);
-      await expect(brandMark.locator('svg circle')).toHaveCount(0);
+      await expect(brandMark.locator('svg circle')).toHaveCount(1);
       if (style === 'precision') {
         await expect(brandMark.locator('svg polygon')).toHaveCount(1);
-        await expect(brandMark.locator('svg path')).toHaveCount(0);
-      } else {
         await expect(brandMark.locator('svg path')).toHaveCount(1);
+      } else {
+        await expect(brandMark.locator('svg path')).toHaveCount(2);
         await expect(brandMark.locator('svg polygon')).toHaveCount(0);
       }
       const logoBgImage = await brandMark.evaluate((el) => getComputedStyle(el).backgroundImage);
-      if (style === 'candy' || style === 'precision') {
-        expect(logoBgImage).toBe('none');
-      } else {
-        expect(logoBgImage).toContain('gradient');
-      }
+      expect(logoBgImage).toContain('gradient');
       const faviconHref = await page.locator('link[rel="icon"]').getAttribute('href');
       expect(faviconHref).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
       const decodedFavicon = decodeURIComponent(
         (faviconHref ?? '').replace(/^data:image\/svg\+xml;charset=utf-8,/, ''),
       );
-      expect(decodedFavicon).not.toContain('<circle');
+      expect(decodedFavicon.split('<circle').length - 1).toBe(1);
+      expect(decodedFavicon).toContain('<linearGradient');
     }
 
     const bentoDefaultLogoBg = await brandMark.evaluate(
