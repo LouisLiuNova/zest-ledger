@@ -55,7 +55,6 @@ const emit = defineEmits<{
 const { themeStyle, themePalette, resolvedDark, expenseColorScheme } = useTheme();
 const containerRef = ref<HTMLElement | null>(null);
 const hasEnteredViewport = ref(false);
-const renderEpoch = ref(0);
 const reducedMotion = ref(false);
 let observer: IntersectionObserver | null = null;
 
@@ -134,7 +133,6 @@ const mergedOption = computed<EChartsCoreOption | null>(() => {
   void themePalette.value;
   void resolvedDark.value;
   void expenseColorScheme.value;
-  void renderEpoch.value;
 
   const tokens = readCssVars();
   const raw = props.option as Record<string, any>;
@@ -176,14 +174,6 @@ const mergedOption = computed<EChartsCoreOption | null>(() => {
   };
 });
 
-watch(
-  () => props.replayKey,
-  () => {
-    if (!hasEnteredViewport.value) return;
-    renderEpoch.value += 1;
-  },
-);
-
 onMounted(() => {
   if (import.meta.client) {
     reducedMotion.value = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -198,7 +188,7 @@ onMounted(() => {
           observer = null;
         }
       },
-      { threshold: 0.12 },
+      { rootMargin: '120px 0px', threshold: 0.05 },
     );
     observer.observe(containerRef.value);
   } else {
@@ -222,11 +212,10 @@ onUnmounted(() => {
     </div>
     <VChart
       v-else-if="hasEnteredViewport && mergedOption"
-      :key="renderEpoch"
       class="w-full h-full"
       :option="mergedOption"
       :init-options="{ renderer: 'canvas' }"
-      :update-options="{ notMerge: true }"
+      :update-options="{ notMerge: false, replaceMerge: ['series', 'xAxis', 'yAxis'] }"
       autoresize
       @click="(params: unknown) => emit('chartClick', params)"
     />

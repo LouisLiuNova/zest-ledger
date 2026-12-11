@@ -12,13 +12,37 @@ const props = defineProps<{
   } | null;
 }>();
 
-const { masked } = usePrivacyMask();
+const { displayAmount, masked } = usePrivacyMask();
 const { themeStyle, themePalette, resolvedDark } = useTheme();
+const isCompact = ref(false);
+
+function updateViewport() {
+  if (!import.meta.client) return;
+  isCompact.value = window.innerWidth < 640;
+}
+
+onMounted(() => {
+  updateViewport();
+  window.addEventListener('resize', updateViewport, { passive: true });
+  onUnmounted(() => {
+    window.removeEventListener('resize', updateViewport);
+  });
+});
 
 function readLabelColor() {
   if (!import.meta.client) return '#1F1B18';
   return getComputedStyle(document.documentElement).getPropertyValue('--zest-fg').trim() || '#EAEAF0';
 }
+
+const flowSummary = computed(() => {
+  if (!props.data) return null;
+  const totalIn = props.data.totalIncome;
+  const totalOut = props.data.totalExpense;
+  const base = Math.max(1, totalIn, totalOut);
+  const expensePct = Math.min(100, Math.round((totalOut / base) * 100));
+  const savingsPct = totalIn > totalOut ? Math.max(0, 100 - expensePct) : 0;
+  return { totalIn, totalOut, savings: totalIn - totalOut, expensePct, savingsPct };
+});
 
 const option = computed<EChartsCoreOption | null>(() => {
   if (!props.data || props.data.nodes.length === 0 || props.data.links.length === 0) return null;
@@ -26,6 +50,7 @@ const option = computed<EChartsCoreOption | null>(() => {
   void themePalette.value;
   void resolvedDark.value;
   const labelColor = readLabelColor();
+  const compact = isCompact.value;
 
   return {
     tooltip: {
@@ -42,12 +67,12 @@ const option = computed<EChartsCoreOption | null>(() => {
     series: [
       {
         type: 'sankey',
-        left: 12,
-        right: 118,
+        left: compact ? 8 : 12,
+        right: compact ? 74 : 118,
         top: 12,
         bottom: 12,
-        nodeWidth: 14,
-        nodeGap: 14,
+        nodeWidth: compact ? 10 : 14,
+        nodeGap: compact ? 10 : 14,
         layoutIterations: 32,
         emphasis: { focus: 'adjacency' },
         lineStyle: {
@@ -56,8 +81,10 @@ const option = computed<EChartsCoreOption | null>(() => {
           opacity: resolvedDark.value ? 0.34 : 0.3,
         },
         label: {
-          fontSize: 12,
+          fontSize: compact ? 11 : 12,
           color: labelColor,
+          overflow: 'truncate',
+          width: compact ? 66 : 110,
           textBorderWidth: 0,
           textShadowBlur: 0,
         },
@@ -70,5 +97,38 @@ const option = computed<EChartsCoreOption | null>(() => {
 </script>
 
 <template>
-  <ChartsEChartCanvas :option="option" height-class="h-72" empty-text="该时段暂无收支流向数据" />
+  <div class="space-y-3">
+    <!-- 紧凑流向摘要条：小屏一眼看清“收入 → 支出 / 结余”结构 -->
+    <div
+      v-if="flowSummary && (flowSummary.totalIn > 0 || flowSummary.totalOut > 0)"
+      class="space-y-1.5"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+        <span class="text-[var(--zest-fg-muted)]">
+          总流入 <strong class="text-[var(--zest-income)]">{{ displayAmount(flowSummary.totalIn) }}</strong>
+        </span>
+        <span class="text-[var(--zest-fg-muted)]">
+          支出 <strong class="text-[var(--zest-expense)]">{{ displayAmount(flowSummary.totalOut) }}</strong>
+          · 结余 <strong class="text-[var(--zest-fg)]">{{ displayAmount(flowSummary.savings, { signed: true }) }}</strong>
+        </span>
+      </div>
+      <div class="h-2 rounded-full bg-[var(--zest-surface-2)] overflow-hidden flex">
+        <div
+          class="h-full bg-[var(--zest-expense)] transition-transform duration-300 origin-left"
+          :style="{ width: `${flowSummary.expensePct}%` }"
+        />
+        <div
+          v-if="flowSummary.savingsPct > 0"
+          class="h-full bg-[var(--zest-income)] transition-transform duration-300 origin-left"
+          :style="{ width: `${flowSummary.savingsPct}%` }"
+        />
+      </div>
+    </div>
+
+    <ChartsEChartCanvas
+      :option="option"
+      :height-class="isCompact ? 'h-64' : 'h-72'"
+      empty-text="该时段暂无收支流向数据"
+    />
+  </div>
 </template>
