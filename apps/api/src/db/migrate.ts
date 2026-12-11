@@ -1,6 +1,6 @@
 import type { DbContext } from './client.js';
 
-export const CURRENT_SCHEMA_VERSION = '2';
+export const CURRENT_SCHEMA_VERSION = '3';
 
 const MIGRATION_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS schema_meta (
@@ -86,10 +86,12 @@ const MIGRATION_STATEMENTS = [
     name TEXT NOT NULL,
     color TEXT NOT NULL DEFAULT '#6366F1',
     is_archived INTEGER NOT NULL DEFAULT 0,
+    deleted_at INTEGER,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_name ON tags (name);`,
+  `DROP INDEX IF EXISTS idx_tags_name;`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_active_name ON tags (name) WHERE deleted_at IS NULL;`,
   `CREATE TABLE IF NOT EXISTS recurring_rules (
     id TEXT PRIMARY KEY NOT NULL,
     name TEXT NOT NULL,
@@ -141,6 +143,7 @@ const MIGRATION_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS transaction_tags (
     transaction_id TEXT NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
     tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE RESTRICT,
+    detached_at INTEGER,
     PRIMARY KEY (transaction_id, tag_id)
   );`,
   `CREATE INDEX IF NOT EXISTS idx_tx_tags_tag_id ON transaction_tags (tag_id);`,
@@ -205,6 +208,10 @@ export function runMigrations(ctx: DbContext): void {
     }
     ensureColumn(ctx, 'user_preferences', 'icon_pack', `TEXT NOT NULL DEFAULT 'lucide'`);
     ensureColumn(ctx, 'user_preferences', 'home_layout', `TEXT NOT NULL DEFAULT 'bento'`);
+    ensureColumn(ctx, 'tags', 'deleted_at', 'INTEGER');
+    ensureColumn(ctx, 'transaction_tags', 'detached_at', 'INTEGER');
+    ctx.sqlite.exec(`DROP INDEX IF EXISTS idx_tags_name;`);
+    ctx.sqlite.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_active_name ON tags (name) WHERE deleted_at IS NULL;`);
     ctx.sqlite
       .query(
         `INSERT INTO schema_meta (key, value, updated_at)

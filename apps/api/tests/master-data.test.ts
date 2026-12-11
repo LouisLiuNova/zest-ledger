@@ -178,6 +178,80 @@ describe('Master data: accounts, credit card helpers, categories, tags & prefere
     });
     expect(tagDup.status).toBe(409);
 
+    const { item: createdTag } = (await tag1.json()) as { item: { id: string } };
+
+    // 关联流水后软删除标签 -> 解绑展示并保留恢复能力
+    const txRes = await app.request('/api/v1/transactions', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        type: 'expense',
+        amount: 2800,
+        accountId: 'acc_wechat',
+        categoryId: 'cat_exp_food_coffee',
+        note: '美式咖啡',
+        tagIds: [createdTag.id],
+      }),
+    });
+    expect(txRes.status).toBe(201);
+    const { item: createdTx } = (await txRes.json()) as { item: { id: string; tagIds: string[] } };
+    expect(createdTx.tagIds).toEqual([createdTag.id]);
+
+    const softDelRes = await app.request(`/api/v1/tags/${createdTag.id}`, {
+      method: 'DELETE',
+      headers,
+    });
+    expect(softDelRes.status).toBe(200);
+    const softDelJson = (await softDelRes.json()) as { ok: boolean; detachedCount: number };
+    expect(softDelJson.detachedCount).toBe(1);
+
+    // 活跃标签列表中消失，交易详情中已解绑，但回收站可查
+    const activeTagsRes = await app.request('/api/v1/tags', { headers });
+    const activeTagsJson = (await activeTagsRes.json()) as { items: Array<{ id: string }> };
+    expect(activeTagsJson.items.some((t) => t.id === createdTag.id)).toBe(false);
+
+    const txAfterDel = await app.request('/api/v1/transactions?page=1&pageSize=10', { headers });
+    const txAfterDelJson = (await txAfterDel.json()) as { items: Array<{ id: string; tagIds: string[] }> };
+    expect(txAfterDelJson.items.find((x) => x.id === createdTx.id)?.tagIds).toEqual([]);
+
+    const trashRes = await app.request('/api/v1/tags?includeDeleted=true', { headers });
+    const trashJson = (await trashRes.json()) as {
+      items: Array<{ id: string; deletedAt: number | null; usageCount: number }>;
+    };
+    const deletedEntry = trashJson.items.find((t) => t.id === createdTag.id);
+    expect(deletedEntry?.deletedAt).not.toBeNull();
+    expect(deletedEntry?.usageCount).toBe(1);
+
+    // 恢复标签并还原流水关联
+    const restoreRes = await app.request(`/api/v1/tags/${createdTag.id}/restore`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ restoreLinks: true }),
+    });
+    expect(restoreRes.status).toBe(200);
+    const restoreJson = (await restoreRes.json()) as { restoredCount: number };
+    expect(restoreJson.restoredCount).toBe(1);
+
+    const txAfterRestore = await app.request('/api/v1/transactions?page=1&pageSize=10', { headers });
+    const txAfterRestoreJson = (await txAfterRestore.json()) as {
+      items: Array<{ id: string; tagIds: string[] }>;
+    };
+    expect(txAfterRestoreJson.items.find((x) => x.id === createdTx.id)?.tagIds).toEqual([
+      createdTag.id,
+    ]);
+
+    // 再次软删除并彻底清空
+    await app.request(`/api/v1/tags/${createdTag.id}`, { method: 'DELETE', headers });
+    const permRes = await app.request(`/api/v1/tags/${createdTag.id}/permanent`, {
+      method: 'DELETE',
+      headers,
+    });
+    expect(permRes.status).toBe(200);
+
+    const afterPermRes = await app.request('/api/v1/tags?includeDeleted=true', { headers });
+    const afterPermJson = (await afterPermRes.json()) as { items: Array<{ id: string }> };
+    expect(afterPermJson.items.some((t) => t.id === createdTag.id)).toBe(false);
+
     dbCtx.close();
   });
 });

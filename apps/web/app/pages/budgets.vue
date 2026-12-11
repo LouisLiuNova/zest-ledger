@@ -12,15 +12,14 @@ import {
   Repeat,
   SkipForward,
   Trash2,
-  Zap,
 } from 'lucide-vue-next';
 
 const api = useApiClient();
 const { displayAmount } = usePrivacyMask();
 const { pushToast } = useToast();
-const { accounts, categories, templates, loadCatalog, loadTemplates, loadAccounts } = useLedgerData();
+const { accounts, categories, loadCatalog, loadAccounts } = useLedgerData();
 
-const activeTab = ref<'budgets' | 'recurring' | 'templates'>('budgets');
+const activeTab = ref<'budgets' | 'recurring'>('budgets');
 const selectedMonth = ref(getCurrentYearMonth());
 const budgetScope = ref<'default' | 'month'>('month');
 
@@ -99,18 +98,6 @@ const confirmModalOpen = ref(false);
 const confirmingExec = ref<RecurringExecution | null>(null);
 const confirmAmountYuan = ref('');
 const confirmNote = ref('');
-
-// 模板创建表单
-const tplModalOpen = ref(false);
-const tplForm = reactive({
-  name: '',
-  type: 'expense' as 'expense' | 'income' | 'transfer',
-  amountYuan: '',
-  accountId: '',
-  targetAccountId: '',
-  categoryId: '',
-  note: '',
-});
 
 const topExpenseCategories = computed(() =>
   categories.value
@@ -244,45 +231,18 @@ async function skipExecution(id: string) {
   pushToast({ message: '已跳过本期周期账单' });
 }
 
-function openCreateTemplate() {
-  tplForm.name = '';
-  tplForm.type = 'expense';
-  tplForm.amountYuan = '';
-  tplForm.accountId = accounts.value[0]?.id ?? '';
-  tplForm.targetAccountId = accounts.value[1]?.id ?? '';
-  tplForm.categoryId = topExpenseCategories.value[0]?.id ?? '';
-  tplForm.note = '';
-  tplModalOpen.value = true;
-}
-
-async function saveTemplate() {
-  try {
-    await api.post('/api/v1/templates', {
-      name: tplForm.name.trim(),
-      type: tplForm.type,
-      amount: tplForm.amountYuan.trim() ? parseYuanToFen(tplForm.amountYuan) : null,
-      accountId: tplForm.accountId || null,
-      targetAccountId: tplForm.type === 'transfer' ? tplForm.targetAccountId || null : null,
-      categoryId: tplForm.type === 'transfer' ? null : tplForm.categoryId || null,
-      note: tplForm.note.trim(),
-    });
-    tplModalOpen.value = false;
-    await loadTemplates();
-    pushToast({ message: '交易模板已保存', variant: 'success' });
-  } catch (err: unknown) {
-    pushToast({ message: err instanceof Error ? err.message : '保存模板失败', variant: 'error' });
-  }
-}
-
-async function deleteTemplate(id: string) {
-  await api.del(`/api/v1/templates/${id}`);
-  await loadTemplates();
-}
-
 function progressPercent(spent: number, budget: number): number {
   if (budget <= 0) return 0;
   return Math.min(100, Math.round((spent / budget) * 100));
 }
+
+const tabOptions = computed(() => [
+  { value: 'budgets', label: '月度预算' },
+  {
+    value: 'recurring',
+    label: `周期记账${pendingExecutions.value.length ? ` (${pendingExecutions.value.length})` : ''}`,
+  },
+]);
 
 watch(selectedMonth, loadBudgets);
 
@@ -295,29 +255,15 @@ onMounted(async () => {
 <template>
   <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight">预算、周期与模板</h1>
-        <p class="text-xs text-[var(--zest-fg-muted)] mt-0.5">
-          轻量月度预算控制、北京时间自动/待确认周期记账与极速模板胶囊
-        </p>
-      </div>
+      <h1 class="text-2xl font-bold tracking-tight">预算与周期</h1>
 
-      <div class="flex p-1 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)]">
-        <button
-          v-for="t in ([
-            { id: 'budgets', label: '月度预算' },
-            { id: 'recurring', label: `周期记账${pendingExecutions.length ? ` (${pendingExecutions.length})` : ''}` },
-            { id: 'templates', label: '交易模板' },
-          ] as const)"
-          :key="t.id"
-          type="button"
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold cursor-pointer"
-          :class="activeTab === t.id ? 'bg-[var(--zest-surface)] shadow-sm' : 'text-[var(--zest-fg-muted)]'"
-          @click="activeTab = t.id"
-        >
-          {{ t.label }}
-        </button>
-      </div>
+      <UiSegmentedControl
+        v-model="activeTab"
+        :options="tabOptions"
+        :full-width="false"
+        size="md"
+        aria-label="预算与周期切换"
+      />
     </div>
 
     <!-- Tab 1: 月度预算 -->
@@ -407,7 +353,7 @@ onMounted(async () => {
     </div>
 
     <!-- Tab 2: 周期记账与待确认 -->
-    <div v-else-if="activeTab === 'recurring'" class="space-y-4">
+    <div v-else class="space-y-4">
       <UiCard v-if="pendingExecutions.length > 0" glass class="space-y-3 border-amber-500/40">
         <div class="flex items-center gap-2 text-sm font-bold text-amber-600 dark:text-amber-300">
           <BellRing class="w-4 h-4" />
@@ -479,45 +425,6 @@ onMounted(async () => {
                 <Trash2 class="w-4 h-4" />
               </UiButton>
             </div>
-          </div>
-        </div>
-      </UiCard>
-    </div>
-
-    <!-- Tab 3: 交易模板 -->
-    <div v-else class="space-y-4">
-      <UiCard glass class="space-y-4">
-        <div class="flex items-center justify-between">
-          <div class="text-sm font-bold flex items-center gap-2">
-            <Zap class="w-4 h-4 text-[var(--zest-primary)]" />
-            <span>极速记账模板胶囊</span>
-          </div>
-          <UiButton size="sm" @click="openCreateTemplate">
-            <Plus class="w-4 h-4" />
-            <span>新增模板</span>
-          </UiButton>
-        </div>
-
-        <div v-if="templates.length === 0" class="text-xs text-[var(--zest-fg-muted)] py-8 text-center">
-          暂无模板，添加后会在「记一笔」面板顶部展示一键模板胶囊
-        </div>
-
-        <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div
-            v-for="tpl in templates"
-            :key="tpl.id"
-            class="p-3.5 zest-control bg-[var(--zest-surface)] flex items-center justify-between gap-2"
-          >
-            <div>
-              <div class="font-bold text-sm">⚡ {{ tpl.name }}</div>
-              <div class="text-xs text-[var(--zest-fg-muted)] tabular-nums">
-                {{ tpl.type }} · {{ tpl.amount ? displayAmount(tpl.amount) : '金额手填' }}
-                <span v-if="tpl.note"> · {{ tpl.note }}</span>
-              </div>
-            </div>
-            <UiButton variant="ghost" size="sm" @click="deleteTemplate(tpl.id)">
-              <Trash2 class="w-4 h-4" />
-            </UiButton>
           </div>
         </div>
       </UiCard>
@@ -598,43 +505,6 @@ onMounted(async () => {
         <div class="flex justify-end gap-2">
           <UiButton variant="secondary" @click="confirmModalOpen = false">取消</UiButton>
           <UiButton type="submit">确认入账</UiButton>
-        </div>
-      </form>
-    </UiDialog>
-
-    <!-- 新增模板弹窗 -->
-    <UiDialog v-model:open="tplModalOpen" title="新增极速记账模板" max-width-class="max-w-md">
-      <form class="space-y-3" @submit.prevent="saveTemplate">
-        <UiInput v-model="tplForm.name" placeholder="模板名称（如：早安咖啡）" />
-        <div class="grid grid-cols-2 gap-2.5">
-          <UiSelect
-            v-model="tplForm.type"
-            size="md"
-            :options="[
-              { value: 'expense', label: '支出' },
-              { value: 'income', label: '收入' },
-              { value: 'transfer', label: '转账' },
-            ]"
-          />
-          <UiInput v-model="tplForm.amountYuan" placeholder="预设金额（元，可空）" />
-        </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <UiSelect
-            v-model="tplForm.accountId"
-            size="md"
-            :options="accounts.map((a) => ({ value: a.id, label: a.name }))"
-          />
-          <UiSelect
-            v-if="tplForm.type !== 'transfer'"
-            v-model="tplForm.categoryId"
-            size="md"
-            :options="categories.filter((x) => x.type === tplForm.type && !x.isArchived).map((c) => ({ value: c.id, label: c.name }))"
-          />
-        </div>
-        <UiInput v-model="tplForm.note" placeholder="预设备注" />
-        <div class="flex justify-end gap-2">
-          <UiButton variant="secondary" @click="tplModalOpen = false">取消</UiButton>
-          <UiButton type="submit">保存模板</UiButton>
         </div>
       </form>
     </UiDialog>

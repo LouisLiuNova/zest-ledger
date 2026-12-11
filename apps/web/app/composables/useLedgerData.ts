@@ -39,6 +39,8 @@ export interface TagItem {
   name: string;
   color: string;
   isArchived: boolean;
+  deletedAt: number | null;
+  usageCount: number;
 }
 
 export interface TemplateItem {
@@ -89,10 +91,13 @@ export function useLedgerData() {
     return res.items;
   }
 
-  async function loadTags(includeArchived = false) {
+  async function loadTags(includeArchived = false, includeDeleted = false) {
+    const query: Record<string, string> = {};
+    if (includeArchived) query.includeArchived = 'true';
+    if (includeDeleted) query.includeDeleted = 'true';
     const res = await api.get<{ items: TagItem[] }>(
       '/api/v1/tags',
-      includeArchived ? { includeArchived: 'true' } : undefined,
+      Object.keys(query).length > 0 ? query : undefined,
     );
     tags.value = res.items;
     return res.items;

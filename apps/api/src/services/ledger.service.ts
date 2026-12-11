@@ -4,7 +4,7 @@ import {
   type AdjustmentDirection,
   type TransactionType,
 } from '@zest/shared';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import type { DbContext, ZestDb } from '../db/client.js';
 import { withImmediateTx } from '../db/client.js';
@@ -125,9 +125,13 @@ function assertAccountsAndCategory(
 
   if (params.tagIds.length > 0) {
     const uniqueTagIds = Array.from(new Set(params.tagIds));
-    const foundTags = tx.select({ id: tags.id }).from(tags).where(inArray(tags.id, uniqueTagIds)).all();
+    const foundTags = tx
+      .select({ id: tags.id })
+      .from(tags)
+      .where(and(inArray(tags.id, uniqueTagIds), isNull(tags.deletedAt)))
+      .all();
     if (foundTags.length !== uniqueTagIds.length) {
-      throw badRequest('包含不存在的标签');
+      throw badRequest('包含不存在或已删除的标签');
     }
   }
 }
@@ -138,7 +142,7 @@ export function hydrateTransactionDto(tx: ZestDb, txId: string): TransactionReco
   const tagRows = tx
     .select({ tagId: transactionTags.tagId })
     .from(transactionTags)
-    .where(eq(transactionTags.transactionId, txId))
+    .where(and(eq(transactionTags.transactionId, txId), isNull(transactionTags.detachedAt)))
     .all();
 
   return {
@@ -350,9 +354,17 @@ export function updateTransaction(
       .where(eq(transactions.id, id))
       .run();
 
-    tx.delete(transactionTags).where(eq(transactionTags.transactionId, id)).run();
+    tx.delete(transactionTags)
+      .where(and(eq(transactionTags.transactionId, id), isNull(transactionTags.detachedAt)))
+      .run();
     for (const tagId of tagIds) {
-      tx.insert(transactionTags).values({ transactionId: id, tagId }).run();
+      tx.insert(transactionTags)
+        .values({ transactionId: id, tagId, detachedAt: null })
+        .onConflictDoUpdate({
+          target: [transactionTags.transactionId, transactionTags.tagId],
+          set: { detachedAt: null },
+        })
+        .run();
     }
 
     return hydrateTransactionDto(tx, id);

@@ -5,7 +5,7 @@ import {
   SearchTransactionsQuerySchema,
   UpdateTransactionSchema,
 } from '@zest/shared';
-import { and, desc, eq, gte, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { categories, tags, transactionTags, transactions } from '../db/schema.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { csrfTokenMiddleware, originGuardMiddleware } from '../middleware/csrf.js';
@@ -46,7 +46,7 @@ export function createTransactionsRouter(deps: AppDeps): OpenAPIHono<AppBindings
     const links = deps.dbCtx.db
       .select()
       .from(transactionTags)
-      .where(inArray(transactionTags.transactionId, ids))
+      .where(and(inArray(transactionTags.transactionId, ids), isNull(transactionTags.detachedAt)))
       .all();
 
     const map = new Map<string, string[]>();
@@ -117,7 +117,7 @@ export function createTransactionsRouter(deps: AppDeps): OpenAPIHono<AppBindings
         const txIds = deps.dbCtx.db
           .select({ txId: transactionTags.transactionId })
           .from(transactionTags)
-          .where(eq(transactionTags.tagId, q.tagId))
+          .where(and(eq(transactionTags.tagId, q.tagId), isNull(transactionTags.detachedAt)))
           .all()
           .map((r) => r.txId);
         if (txIds.length === 0) {
@@ -222,7 +222,13 @@ export function createTransactionsRouter(deps: AppDeps): OpenAPIHono<AppBindings
         .select({ txId: transactionTags.transactionId })
         .from(transactionTags)
         .innerJoin(tags, eq(tags.id, transactionTags.tagId))
-        .where(sql`${tags.name} LIKE ${pattern}`)
+        .where(
+          and(
+            sql`${tags.name} LIKE ${pattern}`,
+            isNull(transactionTags.detachedAt),
+            isNull(tags.deletedAt),
+          ),
+        )
         .all()
         .map((r) => r.txId);
 

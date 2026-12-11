@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { getCurrentYearMonth, getMonthBounds } from '@zest/shared';
-import { and, desc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import { accounts, transactionTags, transactions } from '../db/schema.js';
 import { authMiddleware } from '../middleware/auth.js';
 import {
@@ -99,7 +99,7 @@ export function createDashboardRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
         const tagLinks = deps.dbCtx.db
           .select()
           .from(transactionTags)
-          .where(inArray(transactionTags.transactionId, recentIds))
+          .where(and(inArray(transactionTags.transactionId, recentIds), isNull(transactionTags.detachedAt)))
           .all();
         for (const l of tagLinks) {
           const arr = tagMap.get(l.transactionId) ?? [];

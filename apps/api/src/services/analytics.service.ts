@@ -8,7 +8,7 @@ import {
   type AdjustmentDirection,
   type TransactionType,
 } from '@zest/shared';
-import { and, asc, desc, eq, gte, inArray, lte, or, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, type SQL } from 'drizzle-orm';
 import type { DbContext } from '../db/client.js';
 import {
   accountGroups,
@@ -822,10 +822,10 @@ export function getTagsAndTopTransactions(
     const links = dbCtx.db
       .select()
       .from(transactionTags)
-      .where(inArray(transactionTags.transactionId, txIds))
+      .where(and(inArray(transactionTags.transactionId, txIds), isNull(transactionTags.detachedAt)))
       .all();
 
-    const allTags = dbCtx.db.select().from(tags).all();
+    const allTags = dbCtx.db.select().from(tags).where(isNull(tags.deletedAt)).all();
     const tagInfoMap = new Map(allTags.map((t) => [t.id, t]));
     const txAmountMap = new Map(expenseRows.map((r) => [r.id, r.amount]));
 

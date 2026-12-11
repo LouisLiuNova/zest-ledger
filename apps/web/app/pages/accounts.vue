@@ -3,6 +3,7 @@ import { fenToInputString, parseYuanToFen, type AccountType } from '@zest/shared
 import {
   Archive,
   ArrowLeftRight,
+  BarChart3,
   CreditCard,
   Landmark,
   Pencil,
@@ -21,8 +22,6 @@ const { accountGroups, accounts, accountSummary, loadAccounts } = useLedgerData(
 
 const showArchived = ref(false);
 const loading = ref(true);
-const netWorthTrend = ref<any>(null);
-const assetAllocation = ref<any>(null);
 
 const accountModalOpen = ref(false);
 const editingAccountId = ref<string | null>(null);
@@ -76,12 +75,6 @@ async function refresh() {
   loading.value = true;
   try {
     await loadAccounts(showArchived.value);
-    const [nw, alloc] = await Promise.all([
-      api.get('/api/v1/analytics/net-worth-trend', { months: 6 }).catch(() => null),
-      api.get('/api/v1/analytics/asset-allocation').catch(() => null),
-    ]);
-    netWorthTrend.value = nw;
-    assetAllocation.value = alloc;
   } finally {
     loading.value = false;
   }
@@ -222,11 +215,15 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">资产与账户</h1>
-        <p class="text-xs text-[var(--zest-fg-muted)] mt-0.5">
-          两级资产/负债账户体系 · 支持信用卡辅助账期与原子余额调整
-        </p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <NuxtLink
+          to="/analytics?tab=assets"
+          class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-[var(--zest-surface-2)] text-xs font-medium text-[var(--zest-fg-muted)] hover:text-[var(--zest-primary)] transition-colors"
+        >
+          <BarChart3 class="w-3.5 h-3.5" />
+          <span>资产统计</span>
+        </NuxtLink>
         <label class="flex items-center gap-2 text-xs text-[var(--zest-fg-muted)] cursor-pointer select-none">
           <UiSwitch v-model="showArchived" aria-label="显示已归档账户" />
           <span>显示已归档</span>
@@ -260,18 +257,6 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
         <div class="text-2xl font-bold tabular-nums mt-1 text-rose-600 dark:text-rose-400">
           {{ displayAmount(accountSummary.totalLiabilities) }}
         </div>
-      </UiCard>
-    </div>
-
-    <!-- 账户页嵌入：04 净资产走势 & 08 资产树图 -->
-    <div v-if="netWorthTrend || assetAllocation" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <UiCard v-if="netWorthTrend" glass class="space-y-2">
-        <div class="text-sm font-bold">近 6 个月净资产与资产负债趋势</div>
-        <ChartsNetWorthTrendChart :data="netWorthTrend" />
-      </UiCard>
-      <UiCard v-if="assetAllocation" glass class="space-y-2">
-        <div class="text-sm font-bold">两级账户资产结构分布</div>
-        <ChartsAssetAllocationChart :data="assetAllocation" />
       </UiCard>
     </div>
 

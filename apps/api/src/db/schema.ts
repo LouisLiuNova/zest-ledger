@@ -131,10 +131,13 @@ export const tags = sqliteTable(
     name: text('name').notNull(),
     color: text('color').notNull().default('#6366F1'),
     isArchived: integer('is_archived', { mode: 'boolean' }).notNull().default(false),
+    deletedAt: integer('deleted_at'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
-  (table) => [uniqueIndex('idx_tags_name').on(table.name)],
+  (table) => [
+    uniqueIndex('idx_tags_active_name').on(table.name).where(sql`${table.deletedAt} IS NULL`),
+  ],
 );
 
 export const recurringRules = sqliteTable(
@@ -218,6 +221,7 @@ export const transactionTags = sqliteTable(
     tagId: text('tag_id')
       .notNull()
       .references(() => tags.id, { onDelete: 'restrict' }),
+    detachedAt: integer('detached_at'),
   },
   (table) => [
     primaryKey({ columns: [table.transactionId, table.tagId] }),
