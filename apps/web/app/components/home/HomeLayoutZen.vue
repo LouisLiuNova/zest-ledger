@@ -87,7 +87,7 @@ const activePeriod = computed(() => props.summary.periods[props.selectedPeriod])
         :key="pid"
         type="button"
         :data-testid="`home-period-${pid}`"
-        class="zest-card zest-glass-surface text-left transition-all cursor-pointer py-3.5 px-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zest-primary)]"
+        class="zest-card zest-glass-surface text-left transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.985] cursor-pointer py-3.5 px-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zest-primary)]"
         :class="
           selectedPeriod === pid && detailOpen
             ? 'border-[var(--zest-primary)] ring-1 ring-[var(--zest-primary)]'

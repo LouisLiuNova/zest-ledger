@@ -13,7 +13,7 @@ withDefaults(
 
 <template>
   <section
-    class="zest-card transition-all duration-200"
+    class="zest-card transition-[background-color,border-color,box-shadow] duration-200"
     :class="[glass ? 'zest-glass-surface' : '', !padded ? '!p-0' : '']"
   >
     <slot />

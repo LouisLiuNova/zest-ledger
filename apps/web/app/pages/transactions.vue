@@ -342,16 +342,20 @@ onMounted(async () => {
     </UiCard>
 
     <template v-if="viewMode === 'list'">
-      <div v-if="loading" class="text-sm text-[var(--zest-fg-muted)] py-10 text-center">
-        正在加载交易流水...
+      <div v-if="loading && items.length === 0" class="space-y-3" aria-busy="true">
+        <div
+          v-for="n in 3"
+          :key="n"
+          class="zest-card h-24 animate-pulse bg-[var(--zest-surface-2)]/70"
+        />
       </div>
 
-      <UiCard v-else-if="groupedByDate.length === 0" glass class="py-12 text-center space-y-2">
-        <p class="text-sm font-semibold">本月暂无符合条件的流水记录</p>
+      <UiCard v-else-if="!loading && groupedByDate.length === 0" glass class="py-12 text-center space-y-2">
+        <p class="text-sm font-semibold">该时段暂无符合条件的流水记录</p>
         <p class="text-xs text-[var(--zest-fg-muted)]">点击「记一笔」或按键盘 N 键极速记录第一笔账单</p>
       </UiCard>
 
-      <div v-else class="space-y-4">
+      <div v-else class="space-y-4 transition-opacity duration-150" :class="loading ? 'opacity-65' : 'opacity-100'">
         <UiCard v-for="day in groupedByDate" :key="day.bizDate" glass class="!p-0 overflow-hidden">
           <div class="px-4 py-2.5 bg-[var(--zest-surface-2)] flex items-center justify-between text-xs">
             <span class="font-bold tabular-nums">{{ day.bizDate }}</span>

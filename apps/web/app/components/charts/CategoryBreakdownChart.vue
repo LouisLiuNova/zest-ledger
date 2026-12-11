@@ -162,8 +162,8 @@ function handleSliceClick(params: unknown) {
           </div>
           <div class="h-1.5 rounded-full bg-[var(--zest-surface-2)] overflow-hidden">
             <div
-              class="h-full rounded-full transition-[width] duration-500 ease-out"
-              :style="{ width: `${Math.max(4, Math.round(item.ratio * 100))}%`, backgroundColor: item.color }"
+              class="h-full w-full rounded-full origin-left transition-transform duration-300 ease-out"
+              :style="{ transform: `scaleX(${Math.max(0.04, Math.min(1, item.ratio))})`, backgroundColor: item.color }"
             />
           </div>
         </button>

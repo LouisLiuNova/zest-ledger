@@ -35,7 +35,7 @@ const budgetPct = computed(() => Math.min(100, Math.round(props.budgetRatio * 10
         :key="pid"
         type="button"
         :data-testid="`home-period-${pid}`"
-        class="zest-card zest-glass-surface text-left transition-all cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zest-primary)]"
+        class="zest-card zest-glass-surface text-left transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.985] cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zest-primary)]"
         :class="
           selectedPeriod === pid && detailOpen
             ? 'border-[var(--zest-primary)] ring-1 ring-[var(--zest-primary)] bg-[var(--zest-primary-soft)]/35'

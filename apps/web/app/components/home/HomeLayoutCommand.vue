@@ -65,7 +65,7 @@ function expenseShare(pid: HomePeriodId): number {
         :key="pid"
         type="button"
         :data-testid="`home-period-${pid}`"
-        class="min-w-[68%] sm:min-w-[46%] md:min-w-0 snap-start zest-card zest-glass-surface text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zest-primary)]"
+        class="min-w-[68%] sm:min-w-[46%] md:min-w-0 snap-start zest-card zest-glass-surface text-left transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.985] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zest-primary)]"
         :class="
           selectedPeriod === pid && detailOpen
             ? 'border-[var(--zest-primary)] ring-1 ring-[var(--zest-primary)]'

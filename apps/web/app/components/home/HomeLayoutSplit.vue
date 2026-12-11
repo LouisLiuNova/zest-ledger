@@ -55,7 +55,7 @@ const transactionsLink = computed(
           :key="pid"
           type="button"
           :data-testid="`home-period-${pid}`"
-          class="zest-card zest-glass-surface text-left transition-all cursor-pointer py-3 px-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zest-primary)]"
+          class="zest-card zest-glass-surface text-left transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.985] cursor-pointer py-3 px-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zest-primary)]"
           :class="
             selectedPeriod === pid
               ? 'border-[var(--zest-primary)] ring-1 ring-[var(--zest-primary)] bg-[var(--zest-primary-soft)]/35'

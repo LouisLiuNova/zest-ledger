@@ -34,10 +34,14 @@ export default defineNuxtConfig({
   },
 
   experimental: {
-    viewTransition: true,
+    viewTransition: false,
   },
 
   app: {
+    pageTransition: {
+      name: 'zest-page',
+      mode: 'out-in',
+    },
     head: {
       title: 'Zest 轻柚',
       htmlAttrs: {

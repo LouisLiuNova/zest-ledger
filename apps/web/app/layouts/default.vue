@@ -97,7 +97,7 @@ function handleToggleMask() {
           v-for="item in navItems"
           :key="item.to"
           :to="item.to"
-          class="flex items-center gap-3 px-3.5 py-2.5 rounded-[var(--zest-radius-control)] text-sm font-medium transition-all"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-[var(--zest-radius-control)] text-sm font-medium transition-colors duration-150"
           :class="
             isActive(item.to)
               ? 'bg-[var(--zest-primary-soft)] text-[var(--zest-primary)] font-semibold'
@@ -191,7 +191,7 @@ function handleToggleMask() {
           v-for="item in mobileItemsLeft"
           :key="item.to"
           :to="item.to"
-          class="flex flex-col items-center justify-center min-w-[48px] min-h-[44px] gap-0.5 text-[11px] font-medium"
+          class="flex flex-col items-center justify-center min-w-[48px] min-h-[44px] gap-0.5 text-[11px] font-medium transition-transform duration-[90ms] active:scale-95"
           :class="isActive(item.to) ? 'text-[var(--zest-primary)] font-semibold' : 'text-[var(--zest-fg-muted)]'"
         >
           <component :is="item.icon" class="w-5 h-5" />
@@ -212,7 +212,7 @@ function handleToggleMask() {
           v-for="item in mobileItemsRight"
           :key="item.to"
           :to="item.to"
-          class="flex flex-col items-center justify-center min-w-[48px] min-h-[44px] gap-0.5 text-[11px] font-medium"
+          class="flex flex-col items-center justify-center min-w-[48px] min-h-[44px] gap-0.5 text-[11px] font-medium transition-transform duration-[90ms] active:scale-95"
           :class="isActive(item.to) ? 'text-[var(--zest-primary)] font-semibold' : 'text-[var(--zest-fg-muted)]'"
         >
           <component :is="item.icon" class="w-5 h-5" />

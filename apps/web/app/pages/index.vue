@@ -144,8 +144,14 @@ onMounted(async () => {
       <UiButton size="sm" variant="secondary" @click="fetchDashboard">重试</UiButton>
     </div>
 
-    <div v-else-if="loading && !summary" class="py-12 text-center text-sm text-[var(--zest-fg-muted)]">
-      正在聚合账本工作台...
+    <div v-else-if="loading && !summary" class="space-y-4" aria-busy="true">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div v-for="n in 4" :key="n" class="zest-card h-28 animate-pulse bg-[var(--zest-surface-2)]/70" />
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="zest-card h-44 animate-pulse bg-[var(--zest-surface-2)]/70" />
+        <div class="zest-card h-44 animate-pulse bg-[var(--zest-surface-2)]/70" />
+      </div>
     </div>
 
     <template v-else-if="summary">

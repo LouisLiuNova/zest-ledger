@@ -3,14 +3,16 @@ const { toasts, dismiss } = useToast();
 </script>
 
 <template>
-  <div
+  <TransitionGroup
+    tag="div"
+    name="zest-toast"
     class="fixed z-[70] left-1/2 -translate-x-1/2 bottom-24 md:bottom-6 flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-md pointer-events-none"
     aria-live="polite"
   >
     <div
       v-for="item in toasts"
       :key="item.id"
-      class="pointer-events-auto zest-card zest-glass-surface !py-2.5 !px-4 flex items-center justify-between gap-3 text-sm"
+      class="pointer-events-auto zest-card zest-sheet-glass bg-[var(--zest-surface-sheet)] !py-2.5 !px-4 flex items-center justify-between gap-3 text-sm"
       :class="
         item.variant === 'error'
           ? 'border-rose-500/60 text-rose-600 dark:text-rose-300'
@@ -41,5 +43,5 @@ const { toasts, dismiss } = useToast();
         </button>
       </div>
     </div>
-  </div>
+  </TransitionGroup>
 </template>

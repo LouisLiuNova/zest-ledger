@@ -307,13 +307,13 @@ onMounted(async () => {
           </div>
           <div v-if="budgetData.totalBudget" class="h-2.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
             <div
-              class="h-full rounded-full transition-all duration-300"
+              class="h-full w-full rounded-full origin-left transition-transform duration-300 ease-out"
               :class="
                 budgetData.totalSpent > budgetData.totalBudget
                   ? 'bg-rose-500'
                   : 'bg-[var(--zest-primary)]'
               "
-              :style="{ width: `${progressPercent(budgetData.totalSpent, budgetData.totalBudget)}%` }"
+              :style="{ transform: `scaleX(${Math.min(1, progressPercent(budgetData.totalSpent, budgetData.totalBudget) / 100)})` }"
             />
           </div>
           <div class="flex items-center gap-2 pt-1">

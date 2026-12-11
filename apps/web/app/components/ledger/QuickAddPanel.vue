@@ -33,7 +33,11 @@ const {
 const expandedParentId = ref<string | null>(null);
 const showTagPicker = ref(false);
 const dragStartY = ref<number | null>(null);
+const dragStartTime = ref<number>(0);
 const dragDeltaY = ref(0);
+const isDragging = ref(false);
+const pulseAmount = ref(false);
+let pulseTimer: ReturnType<typeof setTimeout> | null = null;
 
 const activeAccounts = computed(() => accounts.value.filter((a) => !a.isArchived));
 
@@ -157,6 +161,14 @@ async function handleSubmit(keepOpen = false) {
 
       if (keepOpen) {
         resetForNextEntry();
+        if (import.meta.client) {
+          navigator.vibrate?.(10);
+          pulseAmount.value = true;
+          if (pulseTimer) clearTimeout(pulseTimer);
+          pulseTimer = setTimeout(() => {
+            pulseAmount.value = false;
+          }, 160);
+        }
       } else {
         closeQuickAdd();
       }
@@ -190,22 +202,35 @@ async function handleSubmit(keepOpen = false) {
 
 function handleTouchStart(e: TouchEvent) {
   dragStartY.value = e.touches[0]?.clientY ?? null;
+  dragStartTime.value = performance.now();
   dragDeltaY.value = 0;
+  isDragging.value = true;
 }
 
 function handleTouchMove(e: TouchEvent) {
   if (dragStartY.value === null) return;
   const delta = (e.touches[0]?.clientY ?? dragStartY.value) - dragStartY.value;
-  if (delta > 0) dragDeltaY.value = delta;
+  dragDeltaY.value = delta > 0 ? delta : 0;
 }
 
 function handleTouchEnd() {
-  if (dragDeltaY.value > 95) {
-    closeQuickAdd();
-  }
+  const elapsed = Math.max(1, performance.now() - dragStartTime.value);
+  const velocity = dragDeltaY.value / elapsed; // px/ms
+  const shouldClose = dragDeltaY.value > 95 || (dragDeltaY.value > 32 && velocity > 0.5);
+  isDragging.value = false;
   dragStartY.value = null;
+  if (shouldClose) {
+    dragDeltaY.value = 0;
+    closeQuickAdd();
+    return;
+  }
   dragDeltaY.value = 0;
 }
+
+const backdropDragOpacity = computed(() => {
+  if (!isDragging.value || dragDeltaY.value <= 0) return undefined;
+  return { opacity: Math.max(0.15, 1 - dragDeltaY.value / 360) };
+});
 
 function handleGlobalKeydown(e: KeyboardEvent) {
   const target = e.target as HTMLElement | null;
@@ -283,67 +308,80 @@ onMounted(() => {
   onUnmounted(() => {
     window.removeEventListener('zest:open-quick-add', onOpenEvent);
     window.removeEventListener('keydown', handleGlobalKeydown);
+    if (pulseTimer) clearTimeout(pulseTimer);
   });
 });
 </script>
 
 <template>
   <Teleport to="body">
-    <div v-if="isOpen" class="fixed inset-0 z-50 flex items-end md:items-center justify-center">
-      <!-- 背景遮罩 -->
+    <!-- 背景遮罩（独立淡入淡出） -->
+    <Transition name="zest-backdrop">
       <div
-        class="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
+        v-if="isOpen"
+        class="fixed inset-0 z-50 bg-black/50"
+        :style="backdropDragOpacity"
         @click="closeQuickAdd"
       />
+    </Transition>
 
-      <!-- 面板主体：移动端贴底抽屉 / 桌面端居中键盘浮层 -->
+    <!-- 面板容器（移动端手势底部抽屉 / 桌面端居中浮层） -->
+    <Transition name="zest-sheet">
       <div
-        data-testid="quick-add-panel"
-        class="relative z-10 w-full md:max-w-lg zest-card zest-glass-surface rounded-b-none md:rounded-b-[var(--zest-radius-card)] !p-4 max-h-[92dvh] overflow-y-auto space-y-3 transition-transform"
-        :style="dragDeltaY > 0 ? { transform: `translateY(${dragDeltaY}px)` } : undefined"
+        v-if="isOpen"
+        class="fixed inset-0 z-50 flex items-end md:items-center justify-center pointer-events-none"
       >
-        <!-- 移动端下拉抓手 -->
         <div
-          class="md:hidden flex justify-center pb-1 touch-none"
-          @touchstart="handleTouchStart"
-          @touchmove="handleTouchMove"
-          @touchend="handleTouchEnd"
+          data-testid="quick-add-panel"
+          class="pointer-events-auto relative z-10 w-full md:max-w-lg zest-card zest-sheet-glass bg-[var(--zest-surface-sheet)] rounded-b-none md:rounded-b-[var(--zest-radius-card)] !p-4 pb-[max(1rem,env(safe-area-inset-bottom))] max-h-[92dvh] overflow-y-auto space-y-3"
+          :class="isDragging ? '' : 'transition-transform duration-200 ease-out'"
+          :style="dragDeltaY > 0 ? { transform: `translateY(${dragDeltaY}px)` } : undefined"
         >
-          <span class="w-10 h-1.5 rounded-full bg-[var(--zest-fg-muted)]/30" />
-        </div>
-
-        <!-- 1. 顶部：支出/收入/转账分段 + 关闭 -->
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex p-1 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)] flex-1">
-            <button
-              v-for="tab in ([
-                { id: 'expense', label: '支出' },
-                { id: 'income', label: '收入' },
-                { id: 'transfer', label: '转账' },
-              ] as const)"
-              :key="tab.id"
-              type="button"
-              :data-testid="`quick-type-${tab.id}`"
-              class="flex-1 h-8 rounded-[10px] text-xs font-bold cursor-pointer transition-all"
-              :class="
-                draft.type === tab.id
-                  ? 'bg-[var(--zest-surface)] text-[var(--zest-fg)] shadow-sm'
-                  : 'text-[var(--zest-fg-muted)]'
-              "
-              @click="switchType(tab.id)"
-            >
-              {{ tab.label }}
-            </button>
-          </div>
-          <button
-            type="button"
-            class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)] cursor-pointer"
-            aria-label="关闭面板"
-            @click="closeQuickAdd"
+          <!-- 移动端扩大拖拽热区：抓手 + 顶部切换栏 -->
+          <div
+            class="space-y-2.5 touch-pan-x"
+            @touchstart.passive="handleTouchStart"
+            @touchmove.passive="handleTouchMove"
+            @touchend="handleTouchEnd"
+            @touchcancel="handleTouchEnd"
           >
-            <X class="w-4 h-4" />
-          </button>
-        </div>
+            <div class="md:hidden flex justify-center py-1">
+              <span class="w-10 h-1.5 rounded-full bg-[var(--zest-fg-muted)]/30" />
+            </div>
+
+            <!-- 1. 顶部：支出/收入/转账分段 + 关闭 -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex p-1 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)] flex-1">
+                <button
+                  v-for="tab in ([
+                    { id: 'expense', label: '支出' },
+                    { id: 'income', label: '收入' },
+                    { id: 'transfer', label: '转账' },
+                  ] as const)"
+                  :key="tab.id"
+                  type="button"
+                  :data-testid="`quick-type-${tab.id}`"
+                  class="flex-1 h-8 rounded-[10px] text-xs font-bold cursor-pointer transition-colors"
+                  :class="
+                    draft.type === tab.id
+                      ? 'bg-[var(--zest-surface)] text-[var(--zest-fg)] shadow-sm'
+                      : 'text-[var(--zest-fg-muted)]'
+                  "
+                  @click="switchType(tab.id)"
+                >
+                  {{ tab.label }}
+                </button>
+              </div>
+              <button
+                type="button"
+                class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)] cursor-pointer"
+                aria-label="关闭面板"
+                @click="closeQuickAdd"
+              >
+                <X class="w-4 h-4" />
+              </button>
+            </div>
+          </div>
 
         <!-- 快捷模板胶囊 -->
         <div v-if="!draft.editingId && templates.length > 0" class="flex gap-1.5 overflow-x-auto pb-1">
@@ -363,7 +401,8 @@ onMounted(() => {
           <span class="text-sm font-bold text-[var(--zest-fg-muted)]">¥</span>
           <div class="flex-1 text-right overflow-hidden">
             <div
-              class="text-2xl md:text-3xl font-black tabular-nums truncate"
+              class="text-2xl md:text-3xl font-black tabular-nums truncate transition-transform duration-150 origin-right"
+              :class="pulseAmount ? 'scale-105 text-[var(--zest-primary)]' : ''"
               data-testid="quick-add-amount-display"
             >
               {{ draft.expression || '0.00' }}
@@ -527,7 +566,8 @@ onMounted(() => {
           :has-error="Boolean(errorMsg)"
           @submit="handleSubmit"
         />
+        </div>
       </div>
-    </div>
+    </Transition>
   </Teleport>
 </template>
