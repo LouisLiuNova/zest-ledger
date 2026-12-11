@@ -1296,19 +1296,31 @@ html[data-style='candy'] .zest-keypad-btn:active:not(:disabled) {
 
 /* --------------------------------------------------------------------------
  * 品牌 Logo 样式系统（随 4 套视觉风格 × 24 套配色 × 亮/暗双模式自动联动）
- * - bento:     温润果味同色系渐变 + 柔和彩影
- * - candy:     高饱和纯色 + 2px 深墨描边 + 硬边 3D 底影
- * - glass:     主副双色液态玻璃折射渐变 + 玻璃高光描边
- * - precision: 严格零渐变纯色 + 锐利小圆角与 1px 精密收边
+ * 图形：整果圆盘 + 刻字 Z + 副色提亮叶；风格仅改变表面处理。
+ * 渐变参数与 apps/web/app/utils/brandLogo.ts 的 BRAND_BG_GRADIENT / BRAND_LEAF_TINT 保持一致
+ * （tests/brandLogo.test.ts 会校验下列百分比）。
+ * - bento:     G3 同色系明暗渐变 + 左上柔光
+ * - candy:     同色系轻渐变 + 2px 深墨描边 + 硬边 3D 底影
+ * - glass:     主 → 副双色渐变 + 收敛左上高光，叶片白色
+ * - precision: 同色系轻渐变 + 锐利小圆角 + 1px 精密收边
  * -------------------------------------------------------------------------- */
 .zest-brand-logo {
-  --zest-logo-bg: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--zest-primary) 86%, #ffffff) 0%,
-    var(--zest-primary) 54%,
-    color-mix(in srgb, var(--zest-primary) 86%, #000000) 100%
-  );
+  /* bento G3：左上柔光（对应 SVG translate(30 26) scale(70)，换算为 112 底板比例） */
+  --zest-logo-sheen: 0.3;
+  --zest-logo-bg:
+    radial-gradient(
+      ellipse 62.5% 62.5% at 19.6% 16.1%,
+      rgba(255, 255, 255, var(--zest-logo-sheen)) 0%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--zest-primary) 94%, #ffffff) 0%,
+      color-mix(in srgb, var(--zest-primary) 86%, #000000) 100%
+    );
   --zest-logo-fg: var(--zest-primary-fg);
+  /* 叶色：副色向白色提亮 45%（暗色 20%） */
+  --zest-logo-leaf: color-mix(in srgb, var(--zest-secondary) 55%, #ffffff);
   --zest-logo-border: color-mix(in srgb, #ffffff 22%, var(--zest-primary));
   --zest-logo-border-width: 1px;
   --zest-logo-shadow: var(--zest-shadow-button);
@@ -1353,29 +1365,50 @@ html[data-style='candy'] .zest-keypad-btn:active:not(:disabled) {
   border-radius: var(--zest-logo-radius-lg);
 }
 
-/* Bento 暗色：适度收敛渐变对比，确保亮主色搭配深前景文字依然锐利 */
+/* 暗色通用：柔光减弱、叶片提亮比例收敛（20%） */
+html.dark .zest-brand-logo {
+  --zest-logo-sheen: 0.2;
+  --zest-logo-leaf: color-mix(in srgb, var(--zest-secondary) 80%, #ffffff);
+}
+
+/* Bento 暗色：渐变终点压暗比例 12%，确保亮主色搭配深前景依然锐利 */
 html[data-style='bento'].dark .zest-brand-logo {
-  --zest-logo-bg: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--zest-primary) 90%, #ffffff) 0%,
-    var(--zest-primary) 54%,
-    color-mix(in srgb, var(--zest-primary) 88%, #000000) 100%
-  );
+  --zest-logo-bg:
+    radial-gradient(
+      ellipse 62.5% 62.5% at 19.6% 16.1%,
+      rgba(255, 255, 255, var(--zest-logo-sheen)) 0%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--zest-primary) 94%, #ffffff) 0%,
+      color-mix(in srgb, var(--zest-primary) 88%, #000000) 100%
+    );
   --zest-logo-border: color-mix(in srgb, #ffffff 16%, var(--zest-primary));
 }
 
-/* Bento · 落日磁带（蒸汽波）：融入柔紫青落日双色过渡 */
+/* Bento · 落日磁带（蒸汽波）：融入柔紫青落日双色过渡（与 Favicon blendSecondaryRatio 0.36 一致） */
 html[data-style='bento'][data-palette='vapor_sunset'] .zest-brand-logo {
-  --zest-logo-bg: linear-gradient(
-    135deg,
-    var(--zest-primary) 0%,
-    color-mix(in srgb, var(--zest-primary) 64%, var(--zest-secondary)) 100%
-  );
+  --zest-logo-bg:
+    radial-gradient(
+      ellipse 62.5% 62.5% at 19.6% 16.1%,
+      rgba(255, 255, 255, var(--zest-logo-sheen)) 0%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    linear-gradient(
+      135deg,
+      var(--zest-primary) 0%,
+      color-mix(in srgb, var(--zest-primary) 64%, var(--zest-secondary)) 100%
+    );
 }
 
-/* 风格 B：潮玩糖果 — 高饱和纯色 + 2px 深墨描边 + 硬边 3D 底影 */
+/* 风格 B：潮玩糖果 — 同色系轻渐变（±10%）+ 2px 深墨描边 + 硬边 3D 底影 */
 html[data-style='candy'] .zest-brand-logo {
-  --zest-logo-bg: var(--zest-primary);
+  --zest-logo-bg: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--zest-primary) 90%, #ffffff) 0%,
+    color-mix(in srgb, var(--zest-primary) 90%, #000000) 100%
+  );
   --zest-logo-border: var(--zest-border);
   --zest-logo-border-width: 2px;
   --zest-logo-shadow: 0 3px 0 0 var(--zest-candy-shadow, var(--zest-border));
@@ -1388,14 +1421,16 @@ html[data-style='candy'] .zest-brand-logo--sm {
   --zest-logo-shadow: 0 2px 0 0 var(--zest-candy-shadow, var(--zest-border));
 }
 
-/* 风格 C：果味通透 — 主副双色液态玻璃折射渐变 + 收敛左上微光 + 玻璃描边 */
+/* 风格 C：果味通透 — 主 → 副双色渐变 + 收敛左上高光 + 玻璃描边；叶片白色 90% */
 html[data-style='glass'] .zest-brand-logo {
-  --zest-logo-bg: radial-gradient(circle at 14% 10%, rgba(255, 255, 255, 0.26) 0%, transparent 38%),
-    linear-gradient(
-      135deg,
-      var(--zest-primary) 0%,
-      var(--zest-secondary) 100%
-    );
+  --zest-logo-bg:
+    radial-gradient(
+      ellipse 39% 39% at 10.7% 8.9%,
+      rgba(255, 255, 255, 0.26) 0%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    linear-gradient(135deg, var(--zest-primary) 0%, var(--zest-secondary) 100%);
+  --zest-logo-leaf: rgba(255, 255, 255, 0.9);
   --zest-logo-border: rgba(255, 255, 255, 0.56);
   --zest-logo-border-width: 1px;
   --zest-logo-shadow:
@@ -1406,21 +1441,26 @@ html[data-style='glass'] .zest-brand-logo {
 }
 
 html[data-style='glass'].dark .zest-brand-logo {
-  --zest-logo-bg: radial-gradient(circle at 14% 10%, rgba(255, 255, 255, 0.18) 0%, transparent 38%),
-    linear-gradient(
-      135deg,
-      var(--zest-primary) 0%,
-      var(--zest-secondary) 100%
-    );
+  --zest-logo-bg:
+    radial-gradient(
+      ellipse 39% 39% at 10.7% 8.9%,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    linear-gradient(135deg, var(--zest-primary) 0%, var(--zest-secondary) 100%);
   --zest-logo-border: rgba(255, 255, 255, 0.32);
   --zest-logo-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
     0 6px 18px -6px color-mix(in srgb, var(--zest-primary) 35%, transparent);
 }
 
-/* 风格 D：高效精密 — 严格零渐变纯色 + 锐利小圆角 + 1px 精密收边 */
+/* 风格 D：高效精密 — 同色系轻渐变（±8%）+ 锐利小圆角 + 1px 精密收边 */
 html[data-style='precision'] .zest-brand-logo {
-  --zest-logo-bg: var(--zest-primary);
+  --zest-logo-bg: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--zest-primary) 92%, #ffffff) 0%,
+    color-mix(in srgb, var(--zest-primary) 92%, #000000) 100%
+  );
   --zest-logo-border: color-mix(in srgb, var(--zest-fg) 14%, var(--zest-primary));
   --zest-logo-border-width: 1px;
   --zest-logo-shadow: var(--zest-shadow-button);
