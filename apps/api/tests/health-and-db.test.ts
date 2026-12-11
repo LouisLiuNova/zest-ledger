@@ -84,9 +84,20 @@ describe('API bootstrap, SQLite WAL and static hoster', () => {
 
     const healthRes = await app.request('/healthz');
     expect(healthRes.status).toBe(200);
-    const healthJson = (await healthRes.json()) as { status: string; db: { journalMode: string } };
+    const healthJson = (await healthRes.json()) as {
+      status: string;
+      db: { readable: boolean; writable: boolean; journalMode: string };
+    };
     expect(healthJson.status).toBe('ok');
+    expect(healthJson.db.readable).toBe(true);
+    expect(healthJson.db.writable).toBe(true);
     expect(healthJson.db.journalMode.toLowerCase()).toBe('wal');
+
+    // 验证 /healthz 为只读探活，不会向 schema_meta 写入探针记录
+    const healthProbeRow = dbCtx.sqlite
+      .query("SELECT key FROM schema_meta WHERE key = 'health_probe'")
+      .get();
+    expect(healthProbeRow).toBeNull();
 
     const openapiRes = await app.request('/api/v1/openapi.json');
     expect(openapiRes.status).toBe(200);
@@ -114,6 +125,36 @@ describe('API bootstrap, SQLite WAL and static hoster', () => {
     const spaFallback = await app.request('/transactions');
     expect(spaFallback.status).toBe(200);
     expect(spaFallback.headers.get('content-type')).toContain('text/html');
+
+    dbCtx.close();
+  });
+
+  test('requires authentication for /api/v1/openapi.json in production and blocks sibling prefix static traversal', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zest-prod-sec-'));
+    tmpDirs.push(dir);
+    const dbPath = path.join(dir, 'zest.sqlite3');
+    const staticDir = path.join(dir, 'public');
+    const siblingDir = path.join(dir, 'public-secret');
+    fs.mkdirSync(staticDir, { recursive: true });
+    fs.mkdirSync(siblingDir, { recursive: true });
+    fs.writeFileSync(path.join(staticDir, 'index.html'), '<!doctype html><html><body>Zest</body></html>');
+    fs.writeFileSync(path.join(siblingDir, 'leak.txt'), 'secret');
+
+    const config = loadConfig({
+      NODE_ENV: 'production',
+      ZEST_DB_PATH: dbPath,
+      ZEST_STATIC_DIR: staticDir,
+      ZEST_LOG_LEVEL: 'silent',
+    });
+    const dbCtx = createDb(dbPath);
+    runMigrations(dbCtx);
+    const app = createApp({ config, dbCtx });
+
+    const unauthOpenapi = await app.request('/api/v1/openapi.json');
+    expect(unauthOpenapi.status).toBe(401);
+
+    const traversal = await app.request('/../public-secret/leak.txt');
+    expect(traversal.status).toBe(404);
 
     dbCtx.close();
   });

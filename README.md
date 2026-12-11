@@ -39,9 +39,9 @@ bun run cli verify-ledger               # 全量核对 initial_balance + 流水�
 详见 [自托管与运维指南](docs/self-hosting.md) 与 [系统架构文档](docs/architecture.md)。
 
 ```bash
-# 一键构建并启动单应用容器（监听 3000 端口）
+# 一键构建并启动单应用容器（默认仅绑定宿主机 127.0.0.1:3000，局域网直连可设 ZEST_BIND_HOST=0.0.0.0）
 docker compose up -d --build
 
-# 如需自动 HTTPS（Caddy 网关）
-ZEST_DOMAIN=ledger.example.com ZEST_PUBLIC_ORIGIN=https://ledger.example.com docker compose --profile caddy up -d --build
+# 如需自动 HTTPS（Caddy 网关，需同时开启 ZEST_TRUST_PROXY=true）
+ZEST_DOMAIN=ledger.example.com ZEST_PUBLIC_ORIGIN=https://ledger.example.com ZEST_TRUST_PROXY=true docker compose --profile caddy up -d --build
 ```

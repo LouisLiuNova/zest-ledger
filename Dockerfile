@@ -29,15 +29,23 @@ ENV NODE_ENV=production \
     ZEST_STATIC_DIR=/app/apps/web/.output/public \
     ZEST_TIMEZONE=Asia/Shanghai
 
+COPY package.json bun.lock tsconfig.base.json ./
+COPY packages/shared/package.json packages/shared/
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+
+RUN bun install --frozen-lockfile --production --ignore-scripts --filter '@zest/api'
+
+COPY packages/shared/src ./packages/shared/src
+COPY packages/shared/tsconfig.json ./packages/shared/tsconfig.json
+COPY apps/api/src ./apps/api/src
+COPY apps/api/tsconfig.json ./apps/api/tsconfig.json
+COPY --from=web-builder /app/apps/web/.output/public ./apps/web/.output/public
+
 RUN mkdir -p /data && chown -R bun:bun /app /data
 
-COPY --from=web-builder /app/package.json /app/bun.lock /app/tsconfig.base.json ./
-COPY --from=web-builder /app/node_modules ./node_modules
-COPY --from=web-builder /app/packages/shared ./packages/shared
-COPY --from=web-builder /app/apps/web/.output/public ./apps/web/.output/public
-COPY apps/api ./apps/api
-
 USER bun
+VOLUME ["/data"]
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \

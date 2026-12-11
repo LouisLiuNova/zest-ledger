@@ -37,6 +37,7 @@ function resolveCacheControl(reqPath: string): string {
 
 export function registerStaticRoutes(app: Hono<AppBindings>, config: AppConfig): void {
   const rootDir = path.resolve(config.staticDir);
+  const rootPrefix = rootDir.endsWith(path.sep) ? rootDir : `${rootDir}${path.sep}`;
 
   app.get('*', async (c) => {
     const reqPath = c.req.path;
@@ -70,7 +71,7 @@ export function registerStaticRoutes(app: Hono<AppBindings>, config: AppConfig):
     const candidate = path.resolve(rootDir, `.${safeRel}`);
 
     if (
-      candidate.startsWith(rootDir) &&
+      (candidate === rootDir || candidate.startsWith(rootPrefix)) &&
       fs.existsSync(candidate) &&
       fs.statSync(candidate).isFile()
     ) {
