@@ -13,7 +13,7 @@ const props = defineProps<{
 }>();
 
 const { masked } = usePrivacyMask();
-const { resolvedDark } = useTheme();
+const { themeStyle, themePalette, resolvedDark } = useTheme();
 
 function readLabelColor() {
   if (!import.meta.client) return '#1F1B18';
@@ -22,6 +22,8 @@ function readLabelColor() {
 
 const option = computed<EChartsCoreOption | null>(() => {
   if (!props.data || props.data.nodes.length === 0 || props.data.links.length === 0) return null;
+  void themeStyle.value;
+  void themePalette.value;
   void resolvedDark.value;
   const labelColor = readLabelColor();
 

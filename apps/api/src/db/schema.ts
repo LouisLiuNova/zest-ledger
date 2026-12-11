@@ -89,6 +89,7 @@ export const userPreferences = sqliteTable('user_preferences', {
     .primaryKey()
     .references(() => admins.id, { onDelete: 'cascade' }),
   themeStyle: text('theme_style').notNull().default('bento'),
+  themePalette: text('theme_palette').notNull().default('default'),
   colorMode: text('color_mode').notNull().default('system'),
   expenseColorScheme: text('expense_color_scheme')
     .notNull()

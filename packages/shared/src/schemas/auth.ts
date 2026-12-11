@@ -4,6 +4,7 @@ import {
   EXPENSE_COLOR_SCHEMES,
   HOME_LAYOUTS,
   ICON_PACKS,
+  THEME_PALETTES,
   THEME_STYLES,
 } from '../constants/index.js';
 
@@ -20,6 +21,7 @@ export const ChangePasswordSchema = z.object({
 
 export const PreferencesSchema = z.object({
   themeStyle: z.enum(THEME_STYLES),
+  themePalette: z.enum(THEME_PALETTES).default('default'),
   colorMode: z.enum(COLOR_MODES),
   expenseColorScheme: z.enum(EXPENSE_COLOR_SCHEMES),
   iconPack: z.enum(ICON_PACKS).default('lucide'),

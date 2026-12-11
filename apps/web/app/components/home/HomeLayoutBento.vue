@@ -174,7 +174,7 @@ const budgetPct = computed(() => Math.min(100, Math.round(props.budgetRatio * 10
           <div class="flex items-center gap-2">
             <button
               type="button"
-              class="min-h-[34px] px-3 rounded-[var(--zest-radius-sm)] bg-[var(--zest-primary)] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+              class="min-h-[34px] px-3 zest-btn-primary text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
               data-testid="home-quick-add-btn"
               @click="emit('quick-add', 'expense')"
             >

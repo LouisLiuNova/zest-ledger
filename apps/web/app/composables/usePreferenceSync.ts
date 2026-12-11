@@ -1,4 +1,11 @@
-import type { ColorMode, ExpenseColorScheme, HomeLayout, IconPack, ThemeStyle } from '@zest/shared';
+import type {
+  ColorMode,
+  ExpenseColorScheme,
+  HomeLayout,
+  IconPack,
+  ThemePalette,
+  ThemeStyle,
+} from '@zest/shared';
 
 export function usePreferenceSync() {
   const api = useApiClient();
@@ -7,6 +14,7 @@ export function usePreferenceSync() {
 
   async function updatePreferences(patch: {
     themeStyle?: ThemeStyle;
+    themePalette?: ThemePalette;
     colorMode?: ColorMode;
     expenseColorScheme?: ExpenseColorScheme;
     iconPack?: IconPack;
@@ -14,7 +22,15 @@ export function usePreferenceSync() {
     privacyMasked?: boolean;
     defaultAccountId?: string | null;
   }) {
-    if (patch.themeStyle) theme.setThemeStyle(patch.themeStyle);
+    const payload = { ...patch };
+
+    if (patch.themeStyle) {
+      const resolvedPalette = theme.setThemeStyle(patch.themeStyle, patch.themePalette);
+      payload.themePalette = resolvedPalette;
+    } else if (patch.themePalette) {
+      payload.themePalette = theme.setThemePalette(patch.themePalette);
+    }
+
     if (patch.colorMode) theme.setColorMode(patch.colorMode);
     if (patch.expenseColorScheme) theme.setExpenseColorScheme(patch.expenseColorScheme);
     if (patch.iconPack) theme.setIconPack(patch.iconPack);
@@ -22,7 +38,7 @@ export function usePreferenceSync() {
     if (patch.privacyMasked !== undefined) privacy.setMasked(patch.privacyMasked);
 
     try {
-      await api.patch('/api/v1/preferences', patch);
+      await api.patch('/api/v1/preferences', payload);
     } catch {
       // 未登录或弱网时保留本地状态
     }

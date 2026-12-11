@@ -1,11 +1,17 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import { PreferencesSchema, UpdatePreferencesSchema } from '@zest/shared';
+import {
+  PreferencesSchema,
+  UpdatePreferencesSchema,
+  isPaletteValidForStyle,
+  normalizePaletteForStyle,
+  type ThemeStyle,
+} from '@zest/shared';
 import { eq } from 'drizzle-orm';
 import { accounts, userPreferences } from '../db/schema.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { csrfTokenMiddleware, originGuardMiddleware } from '../middleware/csrf.js';
 import type { AppBindings, AppDeps } from '../types.js';
-import { notFound } from '../utils/errors.js';
+import { badRequest, notFound } from '../utils/errors.js';
 
 export function createPreferencesRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
   const router = new OpenAPIHono<AppBindings>();
@@ -32,8 +38,10 @@ export function createPreferencesRouter(deps: AppDeps): OpenAPIHono<AppBindings>
         .where(eq(userPreferences.adminId, adminId))
         .get();
 
+      const resolvedStyle = (row?.themeStyle ?? 'bento') as ThemeStyle;
       const preferences = PreferencesSchema.parse({
-        themeStyle: row?.themeStyle ?? 'bento',
+        themeStyle: resolvedStyle,
+        themePalette: normalizePaletteForStyle(resolvedStyle, row?.themePalette),
         colorMode: row?.colorMode ?? 'system',
         expenseColorScheme: row?.expenseColorScheme ?? 'red_expense_green_income',
         iconPack: row?.iconPack ?? 'lucide',
@@ -78,12 +86,22 @@ export function createPreferencesRouter(deps: AppDeps): OpenAPIHono<AppBindings>
         .where(eq(userPreferences.adminId, adminId))
         .get();
 
+      const nextStyle = (body.themeStyle ?? existing?.themeStyle ?? 'bento') as ThemeStyle;
+      if (body.themePalette !== undefined && !isPaletteValidForStyle(nextStyle, body.themePalette)) {
+        throw badRequest('所选配色方案不适用于当前视觉风格');
+      }
+      const nextPalette =
+        body.themePalette !== undefined
+          ? body.themePalette
+          : normalizePaletteForStyle(nextStyle, existing?.themePalette);
+
       if (!existing) {
         deps.dbCtx.db
           .insert(userPreferences)
           .values({
             adminId,
-            themeStyle: body.themeStyle ?? 'bento',
+            themeStyle: nextStyle,
+            themePalette: nextPalette,
             colorMode: body.colorMode ?? 'system',
             expenseColorScheme: body.expenseColorScheme ?? 'red_expense_green_income',
             iconPack: body.iconPack ?? 'lucide',
@@ -95,10 +113,13 @@ export function createPreferencesRouter(deps: AppDeps): OpenAPIHono<AppBindings>
           })
           .run();
       } else {
+        const shouldUpdatePalette =
+          body.themePalette !== undefined || nextPalette !== existing.themePalette;
         deps.dbCtx.db
           .update(userPreferences)
           .set({
             ...(body.themeStyle !== undefined ? { themeStyle: body.themeStyle } : {}),
+            ...(shouldUpdatePalette ? { themePalette: nextPalette } : {}),
             ...(body.colorMode !== undefined ? { colorMode: body.colorMode } : {}),
             ...(body.expenseColorScheme !== undefined
               ? { expenseColorScheme: body.expenseColorScheme }
@@ -122,10 +143,12 @@ export function createPreferencesRouter(deps: AppDeps): OpenAPIHono<AppBindings>
         .where(eq(userPreferences.adminId, adminId))
         .get()!;
 
+      const updatedStyle = updated.themeStyle as ThemeStyle;
       return c.json(
         {
           preferences: PreferencesSchema.parse({
-            themeStyle: updated.themeStyle,
+            themeStyle: updatedStyle,
+            themePalette: normalizePaletteForStyle(updatedStyle, updated.themePalette),
             colorMode: updated.colorMode,
             expenseColorScheme: updated.expenseColorScheme,
             iconPack: updated.iconPack,

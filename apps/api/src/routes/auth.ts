@@ -4,6 +4,8 @@ import {
   ChangePasswordSchema,
   LoginSchema,
   PreferencesSchema,
+  normalizePaletteForStyle,
+  type ThemeStyle,
 } from '@zest/shared';
 import { eq } from 'drizzle-orm';
 import { deleteCookie, setCookie } from 'hono/cookie';
@@ -131,8 +133,10 @@ export function createAuthRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
       .where(eq(userPreferences.adminId, adminId))
       .get();
 
+    const resolvedStyle = (prefs?.themeStyle ?? 'bento') as ThemeStyle;
     const parsedPrefs = PreferencesSchema.parse({
-      themeStyle: prefs?.themeStyle ?? 'bento',
+      themeStyle: resolvedStyle,
+      themePalette: normalizePaletteForStyle(resolvedStyle, prefs?.themePalette),
       colorMode: prefs?.colorMode ?? 'system',
       expenseColorScheme: prefs?.expenseColorScheme ?? 'red_expense_green_income',
       iconPack: prefs?.iconPack ?? 'lucide',

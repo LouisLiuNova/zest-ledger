@@ -61,7 +61,7 @@ const activePeriod = computed(() => props.summary.periods[props.selectedPeriod])
       <div class="pt-1 flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
-          class="min-h-[40px] px-5 rounded-full bg-[var(--zest-primary)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+          class="min-h-[40px] px-5 zest-btn-primary !rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           data-testid="home-quick-add-btn"
           @click="emit('quick-add', 'expense')"
         >

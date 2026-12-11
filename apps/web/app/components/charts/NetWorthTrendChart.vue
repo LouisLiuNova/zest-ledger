@@ -9,7 +9,7 @@ const props = defineProps<{
 }>();
 
 const { masked } = usePrivacyMask();
-const { resolvedDark } = useTheme();
+const { themeStyle, themePalette, resolvedDark } = useTheme();
 
 const chartMode = ref<'combo' | 'line' | 'bar'>('combo');
 const showAssets = ref(true);
@@ -25,9 +25,15 @@ const modeOptions = [
 const option = computed<EChartsCoreOption | null>(() => {
   if (!props.data || props.data.series.length === 0) return null;
 
+  // 响应风格、配色和明暗切换重算净资产主曲线色
+  void themeStyle.value;
+  void themePalette.value;
+  const primaryCss = import.meta.client
+    ? getComputedStyle(document.documentElement).getPropertyValue('--zest-primary').trim()
+    : '';
   const assetColor = resolvedDark.value ? '#34D399' : '#10B981';
   const liabilityColor = resolvedDark.value ? '#FB7185' : '#F43F5E';
-  const netColor = resolvedDark.value ? '#FF785A' : '#FF6B4A';
+  const netColor = primaryCss || (resolvedDark.value ? '#FF785A' : '#FF6B4A');
 
   const series: any[] = [];
 

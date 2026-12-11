@@ -21,6 +21,56 @@ export type CategoryType = (typeof CATEGORY_TYPES)[number];
 export const THEME_STYLES = ['bento', 'candy', 'glass', 'precision'] as const;
 export type ThemeStyle = (typeof THEME_STYLES)[number];
 
+export const THEME_PALETTES_BY_STYLE = {
+  bento: ['default', 'oat_honey', 'matcha', 'blueberry', 'lofi_vinyl', 'vapor_sunset'],
+  candy: ['default', 'soda', 'forest_block', 'arcade', 'vapor_95', 'acid_dream'],
+  glass: ['default', 'peach', 'glacier', 'lime_soda', 'vapor_miami', 'lofi_amber'],
+  precision: ['default', 'emerald', 'graphite', 'copper', 'lofi_tape', 'synth_grid'],
+} as const satisfies Record<ThemeStyle, readonly string[]>;
+
+export const THEME_PALETTES = [
+  'default',
+  'oat_honey',
+  'matcha',
+  'blueberry',
+  'lofi_vinyl',
+  'vapor_sunset',
+  'soda',
+  'forest_block',
+  'arcade',
+  'vapor_95',
+  'acid_dream',
+  'peach',
+  'glacier',
+  'lime_soda',
+  'vapor_miami',
+  'lofi_amber',
+  'emerald',
+  'graphite',
+  'copper',
+  'lofi_tape',
+  'synth_grid',
+] as const;
+
+export type ThemePalette = (typeof THEME_PALETTES)[number];
+
+export function isPaletteValidForStyle(
+  style: ThemeStyle,
+  palette: string,
+): palette is ThemePalette {
+  return (THEME_PALETTES_BY_STYLE[style] as readonly string[]).includes(palette);
+}
+
+export function normalizePaletteForStyle(
+  style: ThemeStyle,
+  palette?: string | null,
+): ThemePalette {
+  if (palette && isPaletteValidForStyle(style, palette)) {
+    return palette;
+  }
+  return 'default';
+}
+
 export const COLOR_MODES = ['light', 'dark', 'system'] as const;
 export type ColorMode = (typeof COLOR_MODES)[number];
 

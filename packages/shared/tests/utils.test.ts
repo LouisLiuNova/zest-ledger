@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  THEME_PALETTES_BY_STYLE,
+  THEME_STYLES,
+  isPaletteValidForStyle,
+  normalizePaletteForStyle,
+} from '../src/constants/index.js';
+import {
   advanceRecurringDate,
   evaluateExpressionToFen,
   evaluateExpressionToYuanString,
@@ -116,5 +122,30 @@ describe('date & recurring utilities', () => {
         dayOfMonth: 29,
       }),
     ).toBe('2025-02-28');
+  });
+});
+
+describe('theme palette helpers', () => {
+  test('defines 6 distinct palettes for each of the 4 theme styles', () => {
+    expect(THEME_STYLES).toHaveLength(4);
+    for (const style of THEME_STYLES) {
+      const list = THEME_PALETTES_BY_STYLE[style];
+      expect(list).toHaveLength(6);
+      expect(new Set(list).size).toBe(6);
+      expect(list[0]).toBe('default');
+      for (const palette of list) {
+        expect(isPaletteValidForStyle(style, palette)).toBe(true);
+      }
+    }
+  });
+
+  test('rejects mismatched style-palette pairs and normalizes to default', () => {
+    expect(isPaletteValidForStyle('bento', 'matcha')).toBe(true);
+    expect(isPaletteValidForStyle('bento', 'vapor_95')).toBe(false);
+    expect(isPaletteValidForStyle('precision', 'copper')).toBe(true);
+    expect(isPaletteValidForStyle('precision', 'glacier')).toBe(false);
+    expect(normalizePaletteForStyle('glass', 'vapor_miami')).toBe('vapor_miami');
+    expect(normalizePaletteForStyle('glass', 'matcha')).toBe('default');
+    expect(normalizePaletteForStyle('candy', null)).toBe('default');
   });
 });

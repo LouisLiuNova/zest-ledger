@@ -52,7 +52,7 @@ const emit = defineEmits<{
   chartClick: [params: unknown];
 }>();
 
-const { themeStyle, resolvedDark, expenseColorScheme } = useTheme();
+const { themeStyle, themePalette, resolvedDark, expenseColorScheme } = useTheme();
 const containerRef = ref<HTMLElement | null>(null);
 const hasEnteredViewport = ref(false);
 const renderEpoch = ref(0);
@@ -67,6 +67,7 @@ function readCssVars() {
       border: 'rgba(31,27,24,0.1)',
       gridLine: 'rgba(31,27,24,0.08)',
       surface: '#FFFFFF',
+      surfaceGlass: 'rgba(255,255,255,0.92)',
       primary: '#FF6B4A',
       expense: '#DC2626',
       income: '#059669',
@@ -79,6 +80,10 @@ function readCssVars() {
     border: style.getPropertyValue('--zest-border').trim() || 'rgba(31,27,24,0.1)',
     gridLine: style.getPropertyValue('--zest-grid-line').trim() || 'rgba(148,163,184,0.14)',
     surface: style.getPropertyValue('--zest-surface').trim() || '#FFFFFF',
+    surfaceGlass:
+      style.getPropertyValue('--zest-surface-glass').trim() ||
+      style.getPropertyValue('--zest-surface').trim() ||
+      '#FFFFFF',
     primary: style.getPropertyValue('--zest-primary').trim() || '#FF6B4A',
     expense: style.getPropertyValue('--zest-expense').trim() || '#DC2626',
     income: style.getPropertyValue('--zest-income').trim() || '#059669',
@@ -124,8 +129,9 @@ function patchAxis(axis: unknown, tokens: ReturnType<typeof readCssVars>) {
 
 const mergedOption = computed<EChartsCoreOption | null>(() => {
   if (!props.option || !hasEnteredViewport.value) return null;
-  // 引用响应式主题状态确保切主题或明暗时重算
+  // 引用响应式主题状态确保切主题、配色或明暗时重算
   void themeStyle.value;
+  void themePalette.value;
   void resolvedDark.value;
   void expenseColorScheme.value;
   void renderEpoch.value;
@@ -134,7 +140,7 @@ const mergedOption = computed<EChartsCoreOption | null>(() => {
   const raw = props.option as Record<string, any>;
 
   const baseTooltip = {
-    backgroundColor: tokens.surface,
+    backgroundColor: tokens.surfaceGlass,
     borderColor: tokens.border,
     borderWidth: 1,
     textStyle: { color: tokens.fg, fontSize: 12 },

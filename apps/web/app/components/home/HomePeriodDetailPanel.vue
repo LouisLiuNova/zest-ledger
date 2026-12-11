@@ -285,7 +285,7 @@ const transactionsLink = computed(
           <div class="grid grid-cols-2 gap-2 pt-2">
             <button
               type="button"
-              class="min-h-[44px] rounded-[var(--zest-radius-sm)] bg-[var(--zest-primary)] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              class="min-h-[44px] zest-btn-primary text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               @click="sheetOpen = false; emit('quick-add', 'expense')"
             >
               <Plus class="w-4 h-4" />

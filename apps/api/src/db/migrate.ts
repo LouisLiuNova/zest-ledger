@@ -1,6 +1,6 @@
 import type { DbContext } from './client.js';
 
-export const CURRENT_SCHEMA_VERSION = '3';
+export const CURRENT_SCHEMA_VERSION = '4';
 
 const MIGRATION_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS schema_meta (
@@ -59,6 +59,7 @@ const MIGRATION_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS user_preferences (
     admin_id TEXT PRIMARY KEY NOT NULL REFERENCES admins(id) ON DELETE CASCADE,
     theme_style TEXT NOT NULL DEFAULT 'bento',
+    theme_palette TEXT NOT NULL DEFAULT 'default',
     color_mode TEXT NOT NULL DEFAULT 'system',
     expense_color_scheme TEXT NOT NULL DEFAULT 'red_expense_green_income',
     icon_pack TEXT NOT NULL DEFAULT 'lucide',
@@ -204,6 +205,7 @@ export function runMigrations(ctx: DbContext): void {
     for (const stmt of MIGRATION_STATEMENTS) {
       ctx.sqlite.exec(stmt);
     }
+    ensureColumn(ctx, 'user_preferences', 'theme_palette', `TEXT NOT NULL DEFAULT 'default'`);
     ensureColumn(ctx, 'user_preferences', 'icon_pack', `TEXT NOT NULL DEFAULT 'lucide'`);
     ensureColumn(ctx, 'user_preferences', 'home_layout', `TEXT NOT NULL DEFAULT 'bento'`);
     ensureColumn(ctx, 'tags', 'deleted_at', 'INTEGER');

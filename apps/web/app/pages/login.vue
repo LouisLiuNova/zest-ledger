@@ -39,14 +39,7 @@ async function handleLogin() {
     >
       <div class="space-y-1.5">
         <div class="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            data-brand-mark
-            class="inline-grid size-8 shrink-0 place-items-center rounded-lg text-white font-black text-base shadow-xs"
-            style="background: linear-gradient(135deg, #FF7E5F 0%, #FF5733 100%);"
-          >
-            Z
-          </span>
+          <CommonBrandLogo size="sm" />
           <h1 class="text-xl font-semibold tracking-tight">Zest 轻柚</h1>
         </div>
         <p class="text-sm" style="color: var(--zest-fg-muted);">

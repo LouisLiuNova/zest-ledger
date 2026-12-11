@@ -64,14 +64,40 @@ test.describe('Zest 轻柚 full E2E verification', () => {
       await expect(inline).toBeHidden();
     }
 
-    // 1. 设置外观页：4 套主题 + 3 态亮暗控制 + 4 套图标包 + 4 套首页布局切换 + 脱敏持久化
+    // 1. 设置外观页：4 套主题 × 6 套专属配色 + 3 态亮暗控制 + 4 套图标包 + 4 套首页布局切换 + 脱敏持久化
     await page.goto('/settings');
+    const brandMark = page.locator('[data-brand-mark]:visible').first();
     for (const style of ['candy', 'glass', 'precision', 'bento'] as const) {
       await page.getByTestId(`theme-option-${style}`).click();
       await expect(page.locator('html')).toHaveAttribute('data-style', style);
+      await expect(page.locator('[data-testid^="palette-option-"]')).toHaveCount(6);
+      await expect(brandMark).toHaveAttribute('data-logo-style', style);
+      const logoBgImage = await brandMark.evaluate((el) => getComputedStyle(el).backgroundImage);
+      if (style === 'candy' || style === 'precision') {
+        expect(logoBgImage).toBe('none');
+      } else {
+        expect(logoBgImage).toContain('gradient');
+      }
     }
 
+    const bentoDefaultLogoBg = await brandMark.evaluate(
+      (el) => getComputedStyle(el).backgroundImage,
+    );
+    await page.getByTestId('palette-option-matcha').click();
+    await expect(page.locator('html')).toHaveAttribute('data-palette', 'matcha');
+    const bentoMatchaLogoBg = await brandMark.evaluate(
+      (el) => getComputedStyle(el).backgroundImage,
+    );
+    expect(bentoMatchaLogoBg).not.toBe(bentoDefaultLogoBg);
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+      'href',
+      /^data:image\/svg\+xml;charset=utf-8,/,
+    );
+    await page.getByTestId('palette-option-default').click();
+
     await page.getByTestId('theme-option-candy').click();
+    await page.getByTestId('palette-option-vapor_95').click();
+    await expect(page.locator('html')).toHaveAttribute('data-palette', 'vapor_95');
     await page.getByTestId('colormode-dark').click();
     await expect(page.locator('html')).toHaveClass(/dark/);
 
@@ -79,7 +105,16 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await page.getByTestId('privacy-toggle').click();
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-style', 'candy');
+    await expect(page.locator('html')).toHaveAttribute('data-palette', 'vapor_95');
     await expect(page.locator('html')).toHaveClass(/dark/);
+
+    // 校验切换到 glass 与专属 Liquid Glass 配色，再切回 candy 自动恢复记忆配色
+    await page.getByTestId('theme-option-glass').click();
+    await page.getByTestId('palette-option-glacier').click();
+    await expect(page.locator('html')).toHaveAttribute('data-style', 'glass');
+    await expect(page.locator('html')).toHaveAttribute('data-palette', 'glacier');
+    await page.getByTestId('theme-option-candy').click();
+    await expect(page.locator('html')).toHaveAttribute('data-palette', 'vapor_95');
 
     // 校验其他 3 套首页布局（C / E / F）可切换并在首页渲染
     await page.getByTestId('home-layout-split').click();
@@ -97,7 +132,7 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await page.goto('/');
     await expect(page.getByTestId('home-layout-view-command')).toBeVisible();
 
-    // 恢复默认 A (bento)、lucide、浅色、取消脱敏
+    // 恢复默认 A (bento + default)、lucide、浅色、取消脱敏
     await page.goto('/accounts');
     await expect(page.getByTestId('net-worth-value')).toContainText('••••');
     await expect(page.locator('canvas')).toHaveCount(0);
@@ -107,6 +142,7 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await page.getByTestId('home-layout-bento').click();
     await page.getByTestId('icon-pack-lucide').click();
     await page.getByTestId('theme-option-bento').click();
+    await page.getByTestId('palette-option-default').click();
     await page.getByTestId('colormode-light').click();
 
     // 1b. 设置标签管理：软删除后解绑并进入回收站，再从回收站恢复原关联

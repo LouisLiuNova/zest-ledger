@@ -40,7 +40,7 @@ const transactionsLink = computed(
         </div>
         <button
           type="button"
-          class="min-h-[38px] px-3.5 rounded-[var(--zest-radius-sm)] bg-[var(--zest-primary)] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+          class="min-h-[38px] px-3.5 zest-btn-primary text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
           data-testid="home-quick-add-btn"
           @click="emit('quick-add', 'expense')"
         >

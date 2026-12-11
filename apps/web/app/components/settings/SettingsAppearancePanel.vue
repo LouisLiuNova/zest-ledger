@@ -1,12 +1,38 @@
 <script setup lang="ts">
-import type { ColorMode, ExpenseColorScheme } from '@zest/shared';
-import { Monitor, Moon, Sun, Check, LayoutGrid } from 'lucide-vue-next';
-import { HOME_LAYOUT_OPTIONS, THEME_OPTIONS } from '~/composables/useTheme';
+import type { ColorMode, ExpenseColorScheme, ThemeStyle } from '@zest/shared';
+import { Monitor, Moon, Sun, Check, LayoutGrid, Palette } from 'lucide-vue-next';
+import {
+  HOME_LAYOUT_OPTIONS,
+  THEME_OPTIONS,
+  THEME_PALETTE_OPTIONS,
+} from '~/composables/useTheme';
 import { ICON_PACK_OPTIONS } from '~/utils/iconCatalog';
 import HomeLayoutPreview from './HomeLayoutPreview.vue';
 
-const { themeStyle, colorMode, expenseColorScheme, iconPack, homeLayout } = useTheme();
+const {
+  themeStyle,
+  themePalette,
+  colorMode,
+  expenseColorScheme,
+  iconPack,
+  homeLayout,
+  resolvedDark,
+  getRememberedPalette,
+  getPaletteMeta,
+} = useTheme();
 const { updatePreferences } = usePreferenceSync();
+
+const currentStyleName = computed(
+  () => THEME_OPTIONS.find((item) => item.id === themeStyle.value)?.name ?? 'Bento 活力',
+);
+
+const currentPaletteOptions = computed(() => THEME_PALETTE_OPTIONS[themeStyle.value]);
+
+function styleCardPreviewColors(styleId: ThemeStyle): [string, string, string] {
+  const remembered = getRememberedPalette(styleId);
+  const meta = getPaletteMeta(styleId, remembered);
+  return resolvedDark.value ? meta.previewColors.dark : meta.previewColors.light;
+}
 
 const colorModeOptions = [
   { value: 'system', label: '跟随系统', icon: Monitor, testId: 'colormode-system' },
@@ -36,10 +62,11 @@ const expenseSchemeModel = computed({
 
 <template>
   <div class="space-y-5">
-    <!-- 1. 视觉风格与明暗、收支配色 -->
+    <!-- 1. 视觉风格、专属配色与明暗/收支语义 -->
     <UiCard glass class="space-y-5">
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-base font-bold">视觉风格主题</h2>
+        <span class="text-xs text-[var(--zest-fg-muted)]">4 套风格 × 6 套专属配色</span>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -47,8 +74,9 @@ const expenseSchemeModel = computed({
           v-for="item in THEME_OPTIONS"
           :key="item.id"
           type="button"
+          :aria-pressed="themeStyle === item.id"
           :data-testid="`theme-option-${item.id}`"
-          class="text-left p-3.5 zest-control transition-all cursor-pointer flex flex-col gap-2.5"
+          class="text-left p-3.5 zest-control transition-all cursor-pointer flex flex-col gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zest-primary)]"
           :class="
             themeStyle === item.id
               ? 'ring-2 ring-[var(--zest-primary)] bg-[var(--zest-primary-soft)]'
@@ -56,19 +84,80 @@ const expenseSchemeModel = computed({
           "
           @click="updatePreferences({ themeStyle: item.id })"
         >
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <span class="font-bold text-sm">{{ item.name }}</span>
-            <Check v-if="themeStyle === item.id" class="w-4 h-4 text-[var(--zest-primary)]" />
+            <Check v-if="themeStyle === item.id" class="w-4 h-4 text-[var(--zest-primary)] shrink-0" />
           </div>
-          <div class="flex items-center gap-1.5">
+          <div class="text-xs text-[var(--zest-fg-muted)] leading-snug">{{ item.subtitle }}</div>
+          <div class="flex items-center gap-1.5 pt-0.5">
             <span
-              v-for="color in item.previewColors"
+              v-for="color in styleCardPreviewColors(item.id)"
               :key="color"
-              class="w-5 h-5 rounded-full border border-black/15"
+              class="w-4 h-4 rounded-full border border-black/15"
               :style="{ backgroundColor: color }"
             />
           </div>
         </button>
+      </div>
+
+      <!-- 当前风格专属 6 套配色方案（4 日常 + 2 Lofi/蒸汽波/迷幻） -->
+      <div class="space-y-3 pt-4 border-t border-[var(--zest-border)]">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <Palette class="w-3.5 h-3.5 text-[var(--zest-primary)]" />
+            <span class="text-xs font-semibold text-[var(--zest-fg-muted)]">
+              {{ currentStyleName }} · 专属配色方案
+            </span>
+          </div>
+          <span class="text-xs text-[var(--zest-fg-subtle)]">含 2 套 Lofi / 蒸汽波 / 迷幻配色，支持亮暗双模式</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <button
+            v-for="pal in currentPaletteOptions"
+            :key="pal.id"
+            type="button"
+            :aria-pressed="themePalette === pal.id"
+            :data-testid="`palette-option-${pal.id}`"
+            class="text-left p-3 zest-control transition-all cursor-pointer flex flex-col gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zest-primary)]"
+            :class="
+              themePalette === pal.id
+                ? 'ring-2 ring-[var(--zest-primary)] bg-[var(--zest-primary-soft)]'
+                : 'bg-[var(--zest-surface)] hover:bg-[var(--zest-surface-2)]'
+            "
+            @click="updatePreferences({ themePalette: pal.id })"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-bold text-sm truncate">{{ pal.name }}</span>
+                <span
+                  v-if="pal.tag"
+                  class="text-[10px] px-1.5 py-0.5 rounded-[var(--zest-radius-pill)] font-medium shrink-0"
+                  :class="
+                    pal.tag === '经典'
+                      ? 'bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)]'
+                      : 'bg-[var(--zest-primary-soft)] text-[var(--zest-primary)]'
+                  "
+                >
+                  {{ pal.tag }}
+                </span>
+              </div>
+              <Check v-if="themePalette === pal.id" class="w-4 h-4 text-[var(--zest-primary)] shrink-0" />
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs text-[var(--zest-fg-muted)] truncate">{{ pal.desc }}</span>
+              <div class="flex items-center gap-1 shrink-0">
+                <span
+                  v-for="color in resolvedDark ? pal.previewColors.dark : pal.previewColors.light"
+                  :key="color"
+                  class="w-3.5 h-3.5 rounded-full border border-black/15"
+                  :style="{ backgroundColor: color }"
+                />
+              </div>
+            </div>
+          </button>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[var(--zest-border)]">

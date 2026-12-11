@@ -42,6 +42,7 @@ export default defineNuxtConfig({
       htmlAttrs: {
         lang: 'zh-CN',
         'data-style': 'bento',
+        'data-palette': 'default',
       },
       meta: [
         { charset: 'utf-8' },

@@ -15,7 +15,7 @@ const props = defineProps<{
 }>();
 
 const { displayAmount, masked } = usePrivacyMask();
-const { resolvedDark } = useTheme();
+const { themeStyle, themePalette, resolvedDark } = useTheme();
 
 function readTokens() {
   if (!import.meta.client) {
@@ -32,6 +32,8 @@ function readTokens() {
 
 const option = computed<EChartsCoreOption | null>(() => {
   if (!props.data || props.data.tree.length === 0) return null;
+  void themeStyle.value;
+  void themePalette.value;
   void resolvedDark.value;
   const t = readTokens();
   const total = Math.max(1, props.data.totalPositiveAssets);

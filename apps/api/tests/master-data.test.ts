@@ -123,12 +123,13 @@ describe('Master data: accounts, credit card helpers, categories, tags & prefere
     });
     expect(badCat.status).toBe(400);
 
-    // 偏好持久化（含图标集与首页布局）
+    // 偏好持久化（含风格配色、图标集与首页布局）
     const prefRes = await app.request('/api/v1/preferences', {
       method: 'PATCH',
       headers,
       body: JSON.stringify({
         themeStyle: 'candy',
+        themePalette: 'vapor_95',
         colorMode: 'dark',
         expenseColorScheme: 'green_expense_red_income',
         iconPack: 'solar',
@@ -142,6 +143,7 @@ describe('Master data: accounts, credit card helpers, categories, tags & prefere
     const meJson = (await meRes.json()) as {
       preferences: {
         themeStyle: string;
+        themePalette: string;
         colorMode: string;
         iconPack: string;
         homeLayout: string;
@@ -149,10 +151,47 @@ describe('Master data: accounts, credit card helpers, categories, tags & prefere
       };
     };
     expect(meJson.preferences.themeStyle).toBe('candy');
+    expect(meJson.preferences.themePalette).toBe('vapor_95');
     expect(meJson.preferences.colorMode).toBe('dark');
     expect(meJson.preferences.iconPack).toBe('solar');
     expect(meJson.preferences.homeLayout).toBe('split');
     expect(meJson.preferences.privacyMasked).toBe(true);
+
+    // 跨风格非法配色校验应拒绝（400）
+    const badPaletteRes = await app.request('/api/v1/preferences', {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({
+        themeStyle: 'precision',
+        themePalette: 'vapor_95',
+      }),
+    });
+    expect(badPaletteRes.status).toBe(400);
+
+    // 仅切换风格未显式传配色时自动归一化为 default
+    const switchStyleRes = await app.request('/api/v1/preferences', {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ themeStyle: 'glass' }),
+    });
+    expect(switchStyleRes.status).toBe(200);
+    const switchStyleJson = (await switchStyleRes.json()) as {
+      preferences: { themeStyle: string; themePalette: string };
+    };
+    expect(switchStyleJson.preferences.themeStyle).toBe('glass');
+    expect(switchStyleJson.preferences.themePalette).toBe('default');
+
+    // 切换到该风格合法配色并回读确认
+    const validGlassPalette = await app.request('/api/v1/preferences', {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ themePalette: 'vapor_miami' }),
+    });
+    expect(validGlassPalette.status).toBe(200);
+    const validGlassJson = (await validGlassPalette.json()) as {
+      preferences: { themeStyle: string; themePalette: string };
+    };
+    expect(validGlassJson.preferences.themePalette).toBe('vapor_miami');
 
     // 幂等补全官方预设分类
     const seedRes = await app.request('/api/v1/categories/seed-defaults', {

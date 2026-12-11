@@ -92,6 +92,7 @@ export async function initAdminAccount(
       .values({
         adminId,
         themeStyle: 'bento',
+        themePalette: 'default',
         colorMode: 'system',
         expenseColorScheme: 'red_expense_green_income',
         iconPack: 'lucide',
