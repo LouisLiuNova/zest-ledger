@@ -9,12 +9,12 @@
   ],
   "scripts": {
     "dev": "bun run scripts/dev.ts",
-    "build:web": "NUXT_TELEMETRY_DISABLED=1 PATH=/Users/louisliu/.nvm/versions/node/v22.23.1/bin:$PATH ./apps/web/node_modules/.bin/nuxt generate apps/web",
+    "build:web": "NUXT_TELEMETRY_DISABLED=1 ./apps/web/node_modules/.bin/nuxt generate apps/web",
     "start": "NODE_ENV=production bun run apps/api/src/index.ts",
     "cli": "bun run apps/api/src/cli.ts",
     "test": "bun test packages/shared/tests apps/api/tests tests/brandLogo.test.ts",
     "typecheck": "bun run --cwd packages/shared typecheck && bun run --cwd apps/api typecheck && bun run --cwd apps/web typecheck",
-    "e2e": "NUXT_TELEMETRY_DISABLED=1 PATH=/Users/louisliu/.nvm/versions/node/v22.23.1/bin:$PATH ./node_modules/.bin/playwright test -c e2e/playwright.config.ts"
+    "e2e": "NUXT_TELEMETRY_DISABLED=1 ./node_modules/.bin/playwright test -c e2e/playwright.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.52.0",
