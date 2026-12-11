@@ -90,8 +90,6 @@ const MIGRATION_STATEMENTS = [
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );`,
-  `DROP INDEX IF EXISTS idx_tags_name;`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_active_name ON tags (name) WHERE deleted_at IS NULL;`,
   `CREATE TABLE IF NOT EXISTS recurring_rules (
     id TEXT PRIMARY KEY NOT NULL,
     name TEXT NOT NULL,
