@@ -5,11 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "nuxt dev",
-    "build": "nuxt generate",
-    "generate": "nuxt generate",
+    "build": "NUXT_TELEMETRY_DISABLED=1 nuxt generate",
+    "generate": "NUXT_TELEMETRY_DISABLED=1 nuxt generate",
     "preview": "nuxt preview",
-    "typecheck": "nuxt typecheck",
-    "postinstall": "nuxt prepare"
+    "typecheck": "NUXT_TELEMETRY_DISABLED=1 nuxt typecheck",
+    "postinstall": "NUXT_TELEMETRY_DISABLED=1 nuxt prepare"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

@@ -72,12 +72,26 @@ test.describe('Zest 轻柚 full E2E verification', () => {
       await expect(page.locator('html')).toHaveAttribute('data-style', style);
       await expect(page.locator('[data-testid^="palette-option-"]')).toHaveCount(6);
       await expect(brandMark).toHaveAttribute('data-logo-style', style);
+      await expect(brandMark.locator('svg circle')).toHaveCount(0);
+      if (style === 'precision') {
+        await expect(brandMark.locator('svg polygon')).toHaveCount(1);
+        await expect(brandMark.locator('svg path')).toHaveCount(0);
+      } else {
+        await expect(brandMark.locator('svg path')).toHaveCount(1);
+        await expect(brandMark.locator('svg polygon')).toHaveCount(0);
+      }
       const logoBgImage = await brandMark.evaluate((el) => getComputedStyle(el).backgroundImage);
       if (style === 'candy' || style === 'precision') {
         expect(logoBgImage).toBe('none');
       } else {
         expect(logoBgImage).toContain('gradient');
       }
+      const faviconHref = await page.locator('link[rel="icon"]').getAttribute('href');
+      expect(faviconHref).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
+      const decodedFavicon = decodeURIComponent(
+        (faviconHref ?? '').replace(/^data:image\/svg\+xml;charset=utf-8,/, ''),
+      );
+      expect(decodedFavicon).not.toContain('<circle');
     }
 
     const bentoDefaultLogoBg = await brandMark.evaluate(
@@ -94,6 +108,35 @@ test.describe('Zest 轻柚 full E2E verification', () => {
       /^data:image\/svg\+xml;charset=utf-8,/,
     );
     await page.getByTestId('palette-option-default').click();
+
+    // 校验 PWA Manifest 图标拆分与静态图标资源可达
+    const manifestRes = await page.request.get('/manifest.webmanifest');
+    expect(manifestRes.status()).toBe(200);
+    const manifest = (await manifestRes.json()) as {
+      icons?: Array<{ src?: string; sizes?: string; purpose?: string }>;
+    };
+    expect(manifest.icons).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ src: '/icon-192.png', sizes: '192x192', purpose: 'any' }),
+        expect.objectContaining({ src: '/icon-512.png', sizes: '512x512', purpose: 'any' }),
+        expect.objectContaining({
+          src: '/icon-maskable-512.png',
+          sizes: '512x512',
+          purpose: 'maskable',
+        }),
+      ]),
+    );
+    for (const iconPath of [
+      '/favicon.svg',
+      '/favicon-32.png',
+      '/apple-touch-icon.png',
+      '/icon-192.png',
+      '/icon-512.png',
+      '/icon-maskable-512.png',
+    ]) {
+      const res = await page.request.get(iconPath);
+      expect(res.status()).toBe(200);
+    }
 
     await page.getByTestId('theme-option-candy').click();
     await page.getByTestId('palette-option-vapor_95').click();

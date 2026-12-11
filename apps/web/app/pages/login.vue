@@ -37,10 +37,10 @@ async function handleLogin() {
       class="rounded-2xl border p-6 sm:p-7 space-y-6 shadow-sm zest-glass-surface"
       style="background-color: var(--zest-surface); border-color: var(--zest-border);"
     >
-      <div class="space-y-1.5">
+      <div class="space-y-2">
         <div class="flex items-center gap-2.5">
-          <CommonBrandLogo size="sm" />
-          <h1 class="text-xl font-semibold tracking-tight">Zest 轻柚</h1>
+          <CommonBrandLogo size="md" />
+          <h1 class="text-xl font-semibold tracking-tight leading-tight">Zest 轻柚</h1>
         </div>
         <p class="text-sm" style="color: var(--zest-fg-muted);">
           请输入私有管理员口令以继续访问

@@ -78,11 +78,11 @@ function handleToggleMask() {
     <aside
       class="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:sticky md:top-0 md:h-dvh p-4 border-r border-[var(--zest-border)] bg-[var(--zest-surface-glass)] zest-glass-surface zest-shell-sidebar z-30"
     >
-      <div class="flex items-center gap-3 px-2 py-3 mb-4">
+      <div class="flex items-center gap-2.5 px-2 py-3 mb-4">
         <CommonBrandLogo size="md" />
         <div>
-          <div class="font-bold text-base leading-tight">Zest 轻柚</div>
-          <div class="text-xs text-[var(--zest-fg-muted)]">个人轻盈账本</div>
+          <div class="text-[17px] font-semibold tracking-tight leading-tight">Zest 轻柚</div>
+          <div class="text-xs text-[var(--zest-fg-muted)] leading-snug mt-0.5">个人轻盈账本</div>
         </div>
       </div>
 
@@ -127,7 +127,7 @@ function handleToggleMask() {
       >
         <div class="flex items-center gap-2.5 md:hidden">
           <CommonBrandLogo size="sm" />
-          <span class="font-bold text-sm">Zest 轻柚</span>
+          <span class="text-[15px] font-semibold tracking-tight leading-none">Zest 轻柚</span>
         </div>
 
         <div class="hidden md:flex items-center flex-1 max-w-md">
