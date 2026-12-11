@@ -57,8 +57,8 @@ async function main(): Promise<void> {
   fs.mkdirSync(pubDir, { recursive: true });
 
   const standardSvg = buildBrandFaviconSvg(DEFAULT_BRAND_LOGO_COLORS);
-  const maskableSvg = buildBrandFullBleedIconSvg(DEFAULT_BRAND_LOGO_COLORS, { glyphScale: 0.92 });
-  const appleTouchSvg = buildBrandFullBleedIconSvg(DEFAULT_BRAND_LOGO_COLORS, { glyphScale: 1.05 });
+  const maskableSvg = buildBrandFullBleedIconSvg(DEFAULT_BRAND_LOGO_COLORS, { glyphScale: 0.82 });
+  const appleTouchSvg = buildBrandFullBleedIconSvg(DEFAULT_BRAND_LOGO_COLORS, { glyphScale: 0.95 });
 
   // 1. 静态首屏 Favicon SVG（与默认 Bento 轻柚珊瑚完全同源）
   fs.writeFileSync(path.join(pubDir, 'favicon.svg'), `${standardSvg}\n`, 'utf8');
