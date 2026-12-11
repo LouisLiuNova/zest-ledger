@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import {
+  evaluateExpressionToFen,
   fenToInputString,
   getCurrentYearMonth,
   getTodayBizDate,
-  parseYuanToFen,
 } from '@zest/shared';
 import {
   BellRing,
@@ -132,12 +132,14 @@ async function loadRecurring() {
 
 async function saveBudgets() {
   try {
-    const totalAmount = totalBudgetYuan.value.trim() ? parseYuanToFen(totalBudgetYuan.value) : null;
+    const totalAmount = totalBudgetYuan.value.trim()
+      ? evaluateExpressionToFen(totalBudgetYuan.value, { allowZero: false })
+      : null;
     const categoryBudgets = Object.entries(catBudgetDrafts)
       .filter(([, val]) => val.trim() !== '')
       .map(([categoryId, val]) => ({
         categoryId,
-        amount: parseYuanToFen(val),
+        amount: evaluateExpressionToFen(val, { allowZero: true }),
       }))
       .filter((x) => x.amount > 0);
 
@@ -175,7 +177,7 @@ async function saveRecurringRule() {
     await api.post('/api/v1/recurring-rules', {
       name: ruleForm.name.trim(),
       type: ruleForm.type,
-      amount: parseYuanToFen(ruleForm.amountYuan),
+      amount: evaluateExpressionToFen(ruleForm.amountYuan),
       accountId: ruleForm.accountId,
       targetAccountId: ruleForm.type === 'transfer' ? ruleForm.targetAccountId : null,
       categoryId: ruleForm.type === 'transfer' ? null : ruleForm.categoryId,
@@ -214,7 +216,7 @@ async function confirmExecution() {
   if (!confirmingExec.value) return;
   try {
     await api.post(`/api/v1/recurring-executions/${confirmingExec.value.id}/confirm`, {
-      amount: parseYuanToFen(confirmAmountYuan.value),
+      amount: evaluateExpressionToFen(confirmAmountYuan.value),
       note: confirmNote.value.trim(),
     });
     confirmModalOpen.value = false;
@@ -317,7 +319,12 @@ onMounted(async () => {
             />
           </div>
           <div class="flex items-center gap-2 pt-1">
-            <UiInput v-model="totalBudgetYuan" placeholder="设置月度总预算（元，如 6000）" />
+            <UiAmountInput
+              v-model="totalBudgetYuan"
+              placeholder="设置月度总预算（元，如 6000）"
+              title="月度总预算"
+              allow-empty
+            />
             <UiButton size="sm" class="h-11 shrink-0" @click="saveBudgets">保存预算</UiButton>
           </div>
         </div>
@@ -341,11 +348,12 @@ onMounted(async () => {
                 已用 {{ displayAmount(budgetData.categories.find((b) => b.categoryId === cat.id)!.spentAmount) }}
               </span>
             </div>
-            <input
+            <UiAmountInput
               v-model="catBudgetDrafts[cat.id]"
-              type="text"
+              size="sm"
               placeholder="分类月预算（元，留空不限）"
-              class="w-full h-9 px-2.5 zest-control bg-[var(--zest-surface-2)] text-xs outline-none"
+              :title="`${cat.name} · 月度预算`"
+              allow-empty
             />
           </div>
         </div>
@@ -444,7 +452,11 @@ onMounted(async () => {
               { value: 'transfer', label: '转账' },
             ]"
           />
-          <UiInput v-model="ruleForm.amountYuan" placeholder="金额（元）" />
+          <UiAmountInput
+            v-model="ruleForm.amountYuan"
+            placeholder="金额（元）"
+            title="周期账单金额"
+          />
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <UiSelect
@@ -500,7 +512,11 @@ onMounted(async () => {
         <div class="text-xs text-[var(--zest-fg-muted)]">
           {{ confirmingExec.ruleName }} · 计划日期 {{ confirmingExec.scheduledDate }}
         </div>
-        <UiInput v-model="confirmAmountYuan" placeholder="实际金额（元）" />
+        <UiAmountInput
+          v-model="confirmAmountYuan"
+          placeholder="实际金额（元）"
+          title="确认入账实际金额"
+        />
         <UiInput v-model="confirmNote" placeholder="备注" />
         <div class="flex justify-end gap-2">
           <UiButton variant="secondary" @click="confirmModalOpen = false">取消</UiButton>

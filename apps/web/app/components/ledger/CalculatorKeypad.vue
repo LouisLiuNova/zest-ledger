@@ -2,12 +2,27 @@
 import { evaluateExpressionToYuanString, hasPendingOperator } from '@zest/shared';
 import { Check, Delete, PlusCircle } from 'lucide-vue-next';
 
-const props = defineProps<{
-  expression: string;
-  submitting?: boolean;
-  isEditing?: boolean;
-  hasError?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    expression: string;
+    submitting?: boolean;
+    isEditing?: boolean;
+    hasError?: boolean;
+    mode?: 'quick-add' | 'amount';
+    allowNegative?: boolean;
+    allowZero?: boolean;
+    confirmLabel?: string;
+  }>(),
+  {
+    submitting: false,
+    isEditing: false,
+    hasError: false,
+    mode: 'quick-add',
+    allowNegative: false,
+    allowZero: false,
+    confirmLabel: '完成',
+  },
+);
 
 const emit = defineEmits<{
   'update:expression': [value: string];
@@ -22,12 +37,22 @@ function appendToken(token: string) {
     const parts = cur.split(/[+\-×÷*/]/);
     const lastPart = parts[parts.length - 1] ?? '';
     if (lastPart.includes('.')) return;
-    emit('update:expression', (cur || '0') + '.');
+    const base = !cur || cur === '-' ? `${cur}0` : cur;
+    emit('update:expression', base + '.');
     return;
   }
 
   if (['+', '-', '×', '÷'].includes(token)) {
-    if (!cur) return;
+    if (!cur) {
+      if (token === '-' && props.allowNegative) {
+        emit('update:expression', '-');
+      }
+      return;
+    }
+    if (cur === '-') {
+      if (token === '+') emit('update:expression', '');
+      return;
+    }
     if (/[+\-×÷*/]$/.test(cur)) {
       emit('update:expression', cur.slice(0, -1) + token);
       return;
@@ -51,7 +76,10 @@ function clearAll() {
 function handleMainAction(keepOpen = false) {
   if (hasOperator.value) {
     try {
-      const evaluated = evaluateExpressionToYuanString(props.expression);
+      const evaluated = evaluateExpressionToYuanString(props.expression, {
+        allowZero: props.allowZero,
+        allowNegative: props.allowNegative,
+      });
       emit('update:expression', evaluated);
     } catch {
       emit('submit', keepOpen);
@@ -108,7 +136,7 @@ function handleMainAction(keepOpen = false) {
         AC
       </button>
       <button
-        v-if="!isEditing && !hasOperator"
+        v-if="mode === 'quick-add' && !isEditing && !hasOperator"
         type="button"
         title="保存并再记一笔"
         class="zest-keypad-btn min-h-[46px] px-2 flex items-center justify-center gap-1 text-xs font-semibold text-[var(--zest-primary)] cursor-pointer whitespace-nowrap"
@@ -122,9 +150,9 @@ function handleMainAction(keepOpen = false) {
       <button
         type="button"
         class="zest-btn-primary min-h-[46px] px-4 font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-        :class="!isEditing && !hasOperator ? 'col-span-2' : 'col-span-3'"
+        :class="mode === 'quick-add' && !isEditing && !hasOperator ? 'col-span-2' : 'col-span-3'"
         :disabled="submitting"
-        data-testid="quick-add-submit"
+        :data-testid="mode === 'quick-add' ? 'quick-add-submit' : 'amount-keypad-confirm'"
         @click="handleMainAction(false)"
       >
         <template v-if="submitting">保存中...</template>
@@ -132,7 +160,7 @@ function handleMainAction(keepOpen = false) {
         <template v-else-if="hasError">重试</template>
         <template v-else>
           <Check class="w-4 h-4" />
-          <span>{{ isEditing ? '保存修改' : '记一笔' }}</span>
+          <span>{{ mode === 'amount' ? confirmLabel : isEditing ? '保存修改' : '记一笔' }}</span>
         </template>
       </button>
     </div>

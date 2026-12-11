@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fenToInputString, parseYuanToFen } from '@zest/shared';
+import { evaluateExpressionToFen, fenToInputString } from '@zest/shared';
 import type { TemplateItem } from '~/composables/useLedgerData';
 import { Pencil, Plus, Trash2, Zap } from 'lucide-vue-next';
 
@@ -67,7 +67,7 @@ async function saveTemplate() {
     const payload = {
       name,
       type: tplForm.type,
-      amount: tplForm.amountYuan.trim() ? parseYuanToFen(tplForm.amountYuan) : null,
+      amount: tplForm.amountYuan.trim() ? evaluateExpressionToFen(tplForm.amountYuan) : null,
       accountId: tplForm.accountId || null,
       targetAccountId: tplForm.type === 'transfer' ? tplForm.targetAccountId || null : null,
       categoryId: tplForm.type === 'transfer' ? null : tplForm.categoryId || null,
@@ -158,7 +158,12 @@ async function deleteTemplate(id: string) {
               { value: 'transfer', label: '转账' },
             ]"
           />
-          <UiInput v-model="tplForm.amountYuan" placeholder="预设金额（元，可空）" />
+          <UiAmountInput
+            v-model="tplForm.amountYuan"
+            placeholder="预设金额（元，可空）"
+            title="模板预设金额"
+            allow-empty
+          />
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <UiSelect

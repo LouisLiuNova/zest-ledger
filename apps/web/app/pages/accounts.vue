@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fenToInputString, parseYuanToFen, type AccountType } from '@zest/shared';
+import { evaluateExpressionToFen, fenToInputString, type AccountType } from '@zest/shared';
 import {
   Archive,
   ArrowLeftRight,
@@ -112,13 +112,32 @@ function openEditModal(acc: AccountItem) {
   accountModalOpen.value = true;
 }
 
+const DAY_OF_MONTH_OPTIONS = [
+  { value: '', label: '未设置' },
+  ...Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: `${i + 1} 日` })),
+];
+
+const adjustDeltaPreview = computed(() => {
+  if (!adjustingAccount.value) return null;
+  const raw = targetBalanceYuan.value.trim();
+  if (!raw) return null;
+  try {
+    const targetFen = evaluateExpressionToFen(raw, { allowZero: true, allowNegative: true });
+    return targetFen - adjustingAccount.value.currentBalance;
+  } catch {
+    return null;
+  }
+});
+
 async function saveAccount() {
   try {
     const payload = {
       groupId: accForm.groupId,
       name: accForm.name.trim(),
       accountType: accForm.accountType,
-      creditLimit: accForm.creditLimitYuan.trim() ? parseYuanToFen(accForm.creditLimitYuan) : null,
+      creditLimit: accForm.creditLimitYuan.trim()
+        ? evaluateExpressionToFen(accForm.creditLimitYuan, { allowZero: true })
+        : null,
       statementDay: accForm.statementDay.trim() ? Number(accForm.statementDay) : null,
       dueDay: accForm.dueDay.trim() ? Number(accForm.dueDay) : null,
       includeInNetWorth: accForm.includeInNetWorth,
@@ -133,7 +152,10 @@ async function saveAccount() {
       await api.post('/api/v1/accounts', {
         ...payload,
         initialBalance: accForm.initialBalanceYuan.trim()
-          ? parseYuanToFen(accForm.initialBalanceYuan)
+          ? evaluateExpressionToFen(accForm.initialBalanceYuan, {
+              allowZero: true,
+              allowNegative: true,
+            })
           : 0,
       });
       pushToast({ message: '新账户已创建', variant: 'success' });
@@ -159,7 +181,10 @@ function openAdjustModal(acc: AccountItem) {
 async function submitAdjustBalance() {
   if (!adjustingAccount.value) return;
   try {
-    const targetBalance = parseYuanToFen(targetBalanceYuan.value);
+    const targetBalance = evaluateExpressionToFen(targetBalanceYuan.value, {
+      allowZero: true,
+      allowNegative: true,
+    });
     await api.post(`/api/v1/accounts/${adjustingAccount.value.id}/adjust-balance`, {
       targetBalance,
       note: adjustNote.value.trim() || '余额调整',
@@ -441,21 +466,44 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
           <label class="text-xs text-[var(--zest-fg-muted)]">
             期初余额（元，负债欠款请填负数如 -1200）
           </label>
-          <UiInput v-model="accForm.initialBalanceYuan" placeholder="0.00" />
+          <UiAmountInput
+            v-model="accForm.initialBalanceYuan"
+            placeholder="0.00"
+            title="期初余额"
+            allow-negative
+            allow-zero
+            allow-empty
+          />
         </div>
 
-        <div v-if="accForm.accountType === 'credit'" class="grid grid-cols-3 gap-2.5">
+        <div v-if="accForm.accountType === 'credit'" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div class="space-y-1">
             <label class="text-xs text-[var(--zest-fg-muted)]">信用额度(元)</label>
-            <UiInput v-model="accForm.creditLimitYuan" placeholder="30000" />
+            <UiAmountInput
+              v-model="accForm.creditLimitYuan"
+              placeholder="30000"
+              title="信用额度"
+              allow-zero
+              allow-empty
+            />
           </div>
           <div class="space-y-1">
             <label class="text-xs text-[var(--zest-fg-muted)]">账单日</label>
-            <UiInput v-model="accForm.statementDay" placeholder="5" />
+            <UiSelect
+              v-model="accForm.statementDay"
+              size="md"
+              :options="DAY_OF_MONTH_OPTIONS"
+              aria-label="账单日"
+            />
           </div>
           <div class="space-y-1">
             <label class="text-xs text-[var(--zest-fg-muted)]">还款日</label>
-            <UiInput v-model="accForm.dueDay" placeholder="23" />
+            <UiSelect
+              v-model="accForm.dueDay"
+              size="md"
+              :options="DAY_OF_MONTH_OPTIONS"
+              aria-label="还款日"
+            />
           </div>
         </div>
 
@@ -498,9 +546,40 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
           当前账户：<strong class="text-[var(--zest-fg)]">{{ adjustingAccount.name }}</strong> ·
           账面余额：<span class="tabular-nums font-semibold">{{ displayAmount(adjustingAccount.currentBalance) }}</span>
         </div>
-        <div class="space-y-1">
+        <div class="space-y-1.5">
           <label class="text-xs text-[var(--zest-fg-muted)]">调整后目标余额（元）</label>
-          <UiInput v-model="targetBalanceYuan" placeholder="例如：5200.00" />
+          <UiAmountInput
+            v-model="targetBalanceYuan"
+            placeholder="例如：5200.00"
+            title="调整后目标余额"
+            :hint="`当前账面余额：${displayAmount(adjustingAccount.currentBalance)}（支持加减算式与负数）`"
+            allow-negative
+            allow-zero
+            test-id="adjust-balance-input"
+          />
+          <div
+            v-if="adjustDeltaPreview !== null"
+            class="text-xs px-2.5 py-1.5 rounded-[var(--zest-radius-sm)] bg-[var(--zest-surface-2)] flex items-center justify-between tabular-nums"
+            data-testid="adjust-balance-delta"
+          >
+            <span class="text-[var(--zest-fg-muted)]">预计平账差额</span>
+            <span
+              class="font-bold"
+              :class="
+                adjustDeltaPreview > 0
+                  ? 'text-[var(--zest-income)]'
+                  : adjustDeltaPreview < 0
+                    ? 'text-[var(--zest-expense)]'
+                    : 'text-[var(--zest-fg-muted)]'
+              "
+            >
+              {{
+                adjustDeltaPreview === 0
+                  ? '无变化'
+                  : `${adjustDeltaPreview > 0 ? '调增 ' : '调减 '}${displayAmount(adjustDeltaPreview, { signed: true })}`
+              }}
+            </span>
+          </div>
         </div>
         <div class="space-y-1">
           <label class="text-xs text-[var(--zest-fg-muted)]">平账备注</label>
