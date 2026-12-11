@@ -376,13 +376,13 @@ onMounted(() => {
 
         <!-- 2. 中部：分类网格 或 转账账户选择 -->
         <div v-if="draft.type !== 'transfer'" class="space-y-2">
-          <div class="grid grid-cols-5 gap-1.5">
+          <div class="grid grid-cols-5 gap-1.5 max-h-40 overflow-y-auto pr-0.5">
             <button
               v-for="cat in parentCategories"
               :key="cat.id"
               type="button"
               :data-testid="`cat-btn-${cat.id}`"
-              class="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-[var(--zest-radius-control)] text-[11px] font-medium cursor-pointer transition-all min-h-[54px]"
+              class="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-[var(--zest-radius-control)] text-[11px] font-medium cursor-pointer transition-all min-h-[56px]"
               :class="
                 draft.categoryId === cat.id || expandedParentId === cat.id
                   ? 'bg-[var(--zest-primary-soft)] text-[var(--zest-primary)] ring-1 ring-[var(--zest-primary)] font-bold'
@@ -390,17 +390,12 @@ onMounted(() => {
               "
               @click="selectParentCategory(cat.id)"
             >
-              <span
-                class="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold"
-                :style="{ backgroundColor: cat.color }"
-              >
-                {{ cat.name.slice(0, 1) }}
-              </span>
+              <UiCategoryIcon :icon="cat.icon" :color="cat.color" :name="cat.name" size="sm" />
               <span class="truncate max-w-full">{{ cat.name }}</span>
             </button>
           </div>
 
-          <!-- 展开的二级子类条 -->
+          <!-- 展开的二级子类条（含二级真实图标） -->
           <div
             v-if="expandedParentId && getChildren(expandedParentId).length > 0"
             class="flex flex-wrap gap-1.5 p-2 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)]"
@@ -410,15 +405,22 @@ onMounted(() => {
               :key="child.id"
               type="button"
               :data-testid="`cat-child-${child.id}`"
-              class="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer"
+              class="inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors"
               :class="
                 draft.categoryId === child.id
                   ? 'bg-[var(--zest-primary)] text-[var(--zest-primary-fg)] font-semibold'
-                  : 'bg-[var(--zest-surface)] text-[var(--zest-fg)]'
+                  : 'bg-[var(--zest-surface)] text-[var(--zest-fg)] hover:bg-[var(--zest-primary-soft)]'
               "
               @click="selectChildCategory(child.id)"
             >
-              {{ child.name }}
+              <UiCategoryIcon
+                :icon="child.icon"
+                :color="child.color"
+                :name="child.name"
+                size="xs"
+                :variant="draft.categoryId === child.id ? 'plain' : 'badge'"
+              />
+              <span>{{ child.name }}</span>
             </button>
           </div>
         </div>

@@ -6,6 +6,7 @@ import {
   List,
   Pencil,
   Plus,
+  Scale,
   Search,
   Trash2,
 } from 'lucide-vue-next';
@@ -104,6 +105,10 @@ function getCategoryColor(row: TxRow): string {
   if (row.type === 'transfer') return '#3B82F6';
   if (row.type === 'balance_adjustment') return '#64748B';
   return categories.value.find((c) => c.id === row.categoryId)?.color || '#FF6B4A';
+}
+
+function getCategoryIcon(row: TxRow): string {
+  return categories.value.find((c) => c.id === row.categoryId)?.icon || 'tag';
 }
 
 function getAccountName(id: string | null) {
@@ -356,12 +361,20 @@ onMounted(async () => {
             >
               <div class="flex items-center gap-3 min-w-0">
                 <div
-                  class="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
+                  v-if="row.type === 'transfer' || row.type === 'balance_adjustment'"
+                  class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
                   :style="{ backgroundColor: getCategoryColor(row) }"
                 >
                   <ArrowLeftRight v-if="row.type === 'transfer'" class="w-4 h-4" />
-                  <span v-else>{{ getCategoryLabel(row).slice(0, 1) }}</span>
+                  <Scale v-else class="w-4 h-4" />
                 </div>
+                <UiCategoryIcon
+                  v-else
+                  :icon="getCategoryIcon(row)"
+                  :color="getCategoryColor(row)"
+                  :name="getCategoryLabel(row)"
+                  size="md"
+                />
                 <div class="min-w-0">
                   <div class="text-sm font-semibold truncate flex items-center gap-1.5">
                     <span>{{ getCategoryLabel(row) }}</span>

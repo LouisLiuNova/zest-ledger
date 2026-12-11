@@ -36,6 +36,8 @@ export function createPreferencesRouter(deps: AppDeps): OpenAPIHono<AppBindings>
         themeStyle: row?.themeStyle ?? 'bento',
         colorMode: row?.colorMode ?? 'system',
         expenseColorScheme: row?.expenseColorScheme ?? 'red_expense_green_income',
+        iconPack: row?.iconPack ?? 'lucide',
+        homeLayout: row?.homeLayout ?? 'bento',
         privacyMasked: Boolean(row?.privacyMasked ?? false),
         defaultAccountId: row?.defaultAccountId ?? null,
         timezone: row?.timezone ?? deps.config.defaultTimezone,
@@ -84,6 +86,8 @@ export function createPreferencesRouter(deps: AppDeps): OpenAPIHono<AppBindings>
             themeStyle: body.themeStyle ?? 'bento',
             colorMode: body.colorMode ?? 'system',
             expenseColorScheme: body.expenseColorScheme ?? 'red_expense_green_income',
+            iconPack: body.iconPack ?? 'lucide',
+            homeLayout: body.homeLayout ?? 'bento',
             privacyMasked: body.privacyMasked ?? false,
             defaultAccountId: body.defaultAccountId ?? null,
             timezone: body.timezone ?? deps.config.defaultTimezone,
@@ -99,6 +103,8 @@ export function createPreferencesRouter(deps: AppDeps): OpenAPIHono<AppBindings>
             ...(body.expenseColorScheme !== undefined
               ? { expenseColorScheme: body.expenseColorScheme }
               : {}),
+            ...(body.iconPack !== undefined ? { iconPack: body.iconPack } : {}),
+            ...(body.homeLayout !== undefined ? { homeLayout: body.homeLayout } : {}),
             ...(body.privacyMasked !== undefined ? { privacyMasked: body.privacyMasked } : {}),
             ...(body.defaultAccountId !== undefined
               ? { defaultAccountId: body.defaultAccountId }
@@ -122,6 +128,8 @@ export function createPreferencesRouter(deps: AppDeps): OpenAPIHono<AppBindings>
             themeStyle: updated.themeStyle,
             colorMode: updated.colorMode,
             expenseColorScheme: updated.expenseColorScheme,
+            iconPack: updated.iconPack,
+            homeLayout: updated.homeLayout,
             privacyMasked: Boolean(updated.privacyMasked),
             defaultAccountId: updated.defaultAccountId,
             timezone: updated.timezone,

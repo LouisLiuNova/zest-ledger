@@ -30,6 +30,12 @@ export const EXPENSE_COLOR_SCHEMES = [
 ] as const;
 export type ExpenseColorScheme = (typeof EXPENSE_COLOR_SCHEMES)[number];
 
+export const ICON_PACKS = ['lucide', 'solar', 'fluent-emoji-flat', 'mingcute'] as const;
+export type IconPack = (typeof ICON_PACKS)[number];
+
+export const HOME_LAYOUTS = ['bento', 'command', 'split', 'zen'] as const;
+export type HomeLayout = (typeof HOME_LAYOUTS)[number];
+
 export const RECURRING_FREQUENCIES = ['daily', 'weekly', 'monthly', 'yearly'] as const;
 export type RecurringFrequency = (typeof RECURRING_FREQUENCIES)[number];
 
@@ -150,7 +156,7 @@ export interface DefaultCategorySeed {
 }
 
 export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
-  // 10 个支出大类 + 二级子类
+  // 15 个支出大类 + 丰富二级子类（参考 iCost，保留全部既有 ID 兼容老数据）
   {
     id: 'cat_exp_food',
     type: 'expense',
@@ -163,6 +169,8 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
       { id: 'cat_exp_food_coffee', name: '咖啡奶茶', icon: 'coffee', color: '#EA580C', sortOrder: 20 },
       { id: 'cat_exp_food_grocery', name: '生鲜买菜', icon: 'shopping-basket', color: '#F97316', sortOrder: 30 },
       { id: 'cat_exp_food_party', name: '聚餐请客', icon: 'wine', color: '#FB7185', sortOrder: 40 },
+      { id: 'cat_exp_food_snack', name: '零食夜宵', icon: 'pizza', color: '#F59E0B', sortOrder: 50 },
+      { id: 'cat_exp_food_fruit', name: '水果甜品', icon: 'apple', color: '#EF4444', sortOrder: 60 },
     ],
   },
   {
@@ -176,6 +184,8 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
       { id: 'cat_exp_trans_metro', name: '地铁公交', icon: 'train-front', color: '#3B82F6', sortOrder: 10 },
       { id: 'cat_exp_trans_taxi', name: '网约打车', icon: 'car-front', color: '#2563EB', sortOrder: 20 },
       { id: 'cat_exp_trans_fuel', name: '加油停车', icon: 'fuel', color: '#0EA5E9', sortOrder: 30 },
+      { id: 'cat_exp_trans_bike', name: '骑行共享', icon: 'bike', color: '#06B6D4', sortOrder: 40 },
+      { id: 'cat_exp_trans_park', name: '过路违章', icon: 'parking', color: '#1D4ED8', sortOrder: 50 },
     ],
   },
   {
@@ -189,6 +199,8 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
       { id: 'cat_exp_shop_daily', name: '家居日用', icon: 'package', color: '#EC4899', sortOrder: 10 },
       { id: 'cat_exp_shop_clothes', name: '服饰鞋包', icon: 'shirt', color: '#DB2777', sortOrder: 20 },
       { id: 'cat_exp_shop_beauty', name: '护肤美妆', icon: 'sparkles', color: '#F472B6', sortOrder: 30 },
+      { id: 'cat_exp_shop_acc', name: '配饰箱包', icon: 'watch', color: '#E11D48', sortOrder: 40 },
+      { id: 'cat_exp_shop_hair', name: '理发护理', icon: 'scissors', color: '#BE185D', sortOrder: 50 },
     ],
   },
   {
@@ -202,6 +214,8 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
       { id: 'cat_exp_house_rent', name: '房租房贷', icon: 'key-round', color: '#8B5CF6', sortOrder: 10 },
       { id: 'cat_exp_house_util', name: '水电燃气', icon: 'zap', color: '#7C3AED', sortOrder: 20 },
       { id: 'cat_exp_house_net', name: '宽带话费', icon: 'wifi', color: '#6366F1', sortOrder: 30 },
+      { id: 'cat_exp_house_furn', name: '家具家装', icon: 'sofa', color: '#A855F7', sortOrder: 40 },
+      { id: 'cat_exp_house_fix', name: '物业维修', icon: 'wrench', color: '#6D28D9', sortOrder: 50 },
     ],
   },
   {
@@ -215,6 +229,8 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
       { id: 'cat_exp_ent_movie', name: '电影演出', icon: 'clapperboard', color: '#A855F7', sortOrder: 10 },
       { id: 'cat_exp_ent_game', name: '游戏影音', icon: 'gamepad', color: '#9333EA', sortOrder: 20 },
       { id: 'cat_exp_ent_sport', name: '运动健身', icon: 'dumbbell', color: '#14B8A6', sortOrder: 30 },
+      { id: 'cat_exp_ent_ktv', name: '桌游K歌', icon: 'mic', color: '#D946EF', sortOrder: 40 },
+      { id: 'cat_exp_ent_music', name: '音乐展览', icon: 'music', color: '#7E22CE', sortOrder: 50 },
     ],
   },
   {
@@ -227,6 +243,8 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
     children: [
       { id: 'cat_exp_dig_sub', name: '会员订阅', icon: 'repeat', color: '#06B6D4', sortOrder: 10 },
       { id: 'cat_exp_dig_gear', name: '数码装备', icon: 'smartphone', color: '#0891B2', sortOrder: 20 },
+      { id: 'cat_exp_dig_audio', name: '外设影音', icon: 'headphones', color: '#0EA5E9', sortOrder: 30 },
+      { id: 'cat_exp_dig_cloud', name: '云服务软件', icon: 'cloud', color: '#0284C7', sortOrder: 40 },
     ],
   },
   {
@@ -239,6 +257,8 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
     children: [
       { id: 'cat_exp_med_clinic', name: '看病买药', icon: 'pill', color: '#10B981', sortOrder: 10 },
       { id: 'cat_exp_med_check', name: '体检保险', icon: 'shield-plus', color: '#059669', sortOrder: 20 },
+      { id: 'cat_exp_med_dental', name: '牙科眼科', icon: 'stethoscope', color: '#14B8A6', sortOrder: 30 },
+      { id: 'cat_exp_med_care', name: '保健滋补', icon: 'heart', color: '#34D399', sortOrder: 40 },
     ],
   },
   {
@@ -251,6 +271,8 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
     children: [
       { id: 'cat_exp_trv_ticket', name: '机票高铁', icon: 'ticket', color: '#0EA5E9', sortOrder: 10 },
       { id: 'cat_exp_trv_hotel', name: '酒店民宿', icon: 'bed-double', color: '#0284C7', sortOrder: 20 },
+      { id: 'cat_exp_trv_spot', name: '景点门票', icon: 'compass', color: '#38BDF8', sortOrder: 30 },
+      { id: 'cat_exp_trv_gear', name: '出行装备', icon: 'luggage', color: '#0369A1', sortOrder: 40 },
     ],
   },
   {
@@ -263,6 +285,70 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
     children: [
       { id: 'cat_exp_soc_gift', name: '礼物红包', icon: 'gift', color: '#F43F5E', sortOrder: 10 },
       { id: 'cat_exp_soc_family', name: '孝敬长辈', icon: 'heart-handshake', color: '#E11D48', sortOrder: 20 },
+      { id: 'cat_exp_soc_charity', name: '亲友随礼', icon: 'hand-heart', color: '#FB7185', sortOrder: 30 },
+    ],
+  },
+  {
+    id: 'cat_exp_study',
+    type: 'expense',
+    name: '学习办公',
+    icon: 'book-open',
+    color: '#6366F1',
+    sortOrder: 95,
+    children: [
+      { id: 'cat_exp_oth_study', name: '学习进修', icon: 'graduation-cap', color: '#6366F1', sortOrder: 10 },
+      { id: 'cat_exp_study_book', name: '书籍资料', icon: 'book-open', color: '#4F46E5', sortOrder: 20 },
+      { id: 'cat_exp_study_office', name: '文具办公', icon: 'pen-tool', color: '#818CF8', sortOrder: 30 },
+    ],
+  },
+  {
+    id: 'cat_exp_pet',
+    type: 'expense',
+    name: '宠物生活',
+    icon: 'paw-print',
+    color: '#F59E0B',
+    sortOrder: 96,
+    children: [
+      { id: 'cat_exp_pet_food', name: '宠粮零食', icon: 'bone', color: '#F59E0B', sortOrder: 10 },
+      { id: 'cat_exp_pet_care', name: '洗护医疗', icon: 'cat', color: '#D97706', sortOrder: 20 },
+      { id: 'cat_exp_pet_toy', name: '宠物用品', icon: 'dog', color: '#FBBF24', sortOrder: 30 },
+    ],
+  },
+  {
+    id: 'cat_exp_car',
+    type: 'expense',
+    name: '汽车养护',
+    icon: 'gauge',
+    color: '#0284C7',
+    sortOrder: 97,
+    children: [
+      { id: 'cat_exp_car_maint', name: '保养维修', icon: 'wrench', color: '#0284C7', sortOrder: 10 },
+      { id: 'cat_exp_car_ins', name: '车险年检', icon: 'shield-check', color: '#0369A1', sortOrder: 20 },
+      { id: 'cat_exp_car_wash', name: '洗车美容', icon: 'droplets', color: '#38BDF8', sortOrder: 30 },
+    ],
+  },
+  {
+    id: 'cat_exp_family',
+    type: 'expense',
+    name: '亲子家庭',
+    icon: 'users',
+    color: '#FB7185',
+    sortOrder: 98,
+    children: [
+      { id: 'cat_exp_fam_baby', name: '母婴用品', icon: 'baby', color: '#FB7185', sortOrder: 10 },
+      { id: 'cat_exp_fam_edu', name: '早教培训', icon: 'smile', color: '#F43F5E', sortOrder: 20 },
+    ],
+  },
+  {
+    id: 'cat_exp_finance',
+    type: 'expense',
+    name: '金融税费',
+    icon: 'landmark',
+    color: '#64748B',
+    sortOrder: 99,
+    children: [
+      { id: 'cat_exp_fin_fee', name: '手续费利息', icon: 'percent', color: '#64748B', sortOrder: 10 },
+      { id: 'cat_exp_fin_tax', name: '税费罚款', icon: 'receipt', color: '#475569', sortOrder: 20 },
     ],
   },
   {
@@ -273,12 +359,12 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
     color: '#64748B',
     sortOrder: 100,
     children: [
-      { id: 'cat_exp_oth_study', name: '学习进修', icon: 'book-open', color: '#64748B', sortOrder: 10 },
       { id: 'cat_exp_oth_misc', name: '杂项零星', icon: 'circle-dot', color: '#475569', sortOrder: 20 },
+      { id: 'cat_exp_oth_loss', name: '意外丢失', icon: 'flame', color: '#94A3B8', sortOrder: 30 },
     ],
   },
 
-  // 5 个收入大类 + 二级子类
+  // 6 个收入大类 + 丰富二级子类
   {
     id: 'cat_inc_salary',
     type: 'income',
@@ -289,6 +375,7 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
     children: [
       { id: 'cat_inc_sal_base', name: '月度工资', icon: 'briefcase', color: '#10B981', sortOrder: 10 },
       { id: 'cat_inc_sal_bonus', name: '绩效奖金', icon: 'award', color: '#059669', sortOrder: 20 },
+      { id: 'cat_inc_sal_allowance', name: '补贴津贴', icon: 'wallet', color: '#34D399', sortOrder: 30 },
     ],
   },
   {
@@ -301,6 +388,7 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
     children: [
       { id: 'cat_inc_side_proj', name: '项目外包', icon: 'code-2', color: '#06B6D4', sortOrder: 10 },
       { id: 'cat_inc_side_idle', name: '闲置变现', icon: 'recycle', color: '#0891B2', sortOrder: 20 },
+      { id: 'cat_inc_side_content', name: '创作稿费', icon: 'pen-tool', color: '#22D3EE', sortOrder: 30 },
     ],
   },
   {
@@ -313,6 +401,7 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
     children: [
       { id: 'cat_inc_inv_interest', name: '存款利息', icon: 'piggy-bank', color: '#F59E0B', sortOrder: 10 },
       { id: 'cat_inc_inv_dividend', name: '基金分红', icon: 'chart-line', color: '#D97706', sortOrder: 20 },
+      { id: 'cat_inc_inv_stock', name: '股票收益', icon: 'candlestick', color: '#FBBF24', sortOrder: 30 },
     ],
   },
   {
@@ -325,18 +414,31 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
     children: [
       { id: 'cat_inc_ref_reimburse', name: '差旅报销', icon: 'file-check', color: '#6366F1', sortOrder: 10 },
       { id: 'cat_inc_ref_refund', name: '退款退税', icon: 'rotate-ccw', color: '#4F46E5', sortOrder: 20 },
+      { id: 'cat_inc_ref_cashback', name: '返现优惠', icon: 'percent', color: '#818CF8', sortOrder: 30 },
+    ],
+  },
+  {
+    id: 'cat_inc_gift',
+    type: 'income',
+    name: '礼金红包',
+    icon: 'gift',
+    color: '#EC4899',
+    sortOrder: 45,
+    children: [
+      { id: 'cat_inc_oth_gift', name: '红包礼金', icon: 'gift', color: '#EC4899', sortOrder: 10 },
+      { id: 'cat_inc_gift_transfer', name: '亲友转账', icon: 'heart-handshake', color: '#F43F5E', sortOrder: 20 },
     ],
   },
   {
     id: 'cat_inc_other',
     type: 'income',
     name: '其他收入',
-    icon: 'gift',
-    color: '#EC4899',
+    icon: 'star',
+    color: '#8B5CF6',
     sortOrder: 50,
     children: [
-      { id: 'cat_inc_oth_gift', name: '红包礼金', icon: 'gift', color: '#EC4899', sortOrder: 10 },
-      { id: 'cat_inc_oth_misc', name: '意外之财', icon: 'star', color: '#DB2777', sortOrder: 20 },
+      { id: 'cat_inc_oth_misc', name: '意外之财', icon: 'star', color: '#8B5CF6', sortOrder: 20 },
+      { id: 'cat_inc_oth_rent', name: '租金分成', icon: 'home', color: '#7C3AED', sortOrder: 30 },
     ],
   },
 ];

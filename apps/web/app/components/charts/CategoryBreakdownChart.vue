@@ -6,6 +6,7 @@ import { ArrowLeft } from 'lucide-vue-next';
 export interface CategoryBreakdownItem {
   categoryId: string;
   name: string;
+  icon?: string;
   color: string;
   amount: number;
   count: number;
@@ -13,6 +14,7 @@ export interface CategoryBreakdownItem {
   children: Array<{
     categoryId: string;
     name: string;
+    icon?: string;
     color: string;
     amount: number;
     count: number;
@@ -29,7 +31,13 @@ const props = defineProps<{
 }>();
 
 const { displayAmount, masked } = usePrivacyMask();
+const { categories } = useLedgerData();
 const selectedParent = ref<CategoryBreakdownItem | null>(null);
+
+function resolveIcon(catId: string, provided?: string) {
+  if (provided) return provided;
+  return categories.value.find((c) => c.id === catId)?.icon || 'tag';
+}
 
 watch(
   () => props.data,
@@ -125,7 +133,12 @@ function handleSliceClick(params: unknown) {
         >
           <div class="flex items-center justify-between text-xs">
             <span class="font-semibold flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: item.color }" />
+              <UiCategoryIcon
+                :icon="resolveIcon(item.categoryId, item.icon)"
+                :color="item.color"
+                :name="item.name"
+                size="xs"
+              />
               <span>{{ item.name }}</span>
               <span class="text-[var(--zest-fg-muted)]">({{ item.count }}笔)</span>
             </span>

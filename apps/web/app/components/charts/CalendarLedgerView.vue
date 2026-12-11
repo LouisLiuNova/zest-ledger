@@ -74,6 +74,14 @@ function catName(id: string | null) {
   return categories.value.find((c) => c.id === id)?.name || '未分类';
 }
 
+function catIcon(id: string | null) {
+  return categories.value.find((c) => c.id === id)?.icon || 'tag';
+}
+
+function catColor(id: string | null) {
+  return categories.value.find((c) => c.id === id)?.color || '#FF6B4A';
+}
+
 function accName(id: string) {
   return accounts.value.find((a) => a.id === id)?.name || '';
 }
@@ -148,10 +156,19 @@ watch([() => props.month, () => props.accountId], loadCalendar, { immediate: tru
           :key="tx.id"
           class="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-[10px] bg-[var(--zest-surface)]"
         >
-          <div class="truncate">
-            <span class="font-semibold">{{ catName(tx.categoryId) }}</span>
-            <span class="text-[var(--zest-fg-muted)]"> · {{ accName(tx.accountId) }}</span>
-            <span v-if="tx.note" class="text-[var(--zest-fg-muted)]"> · {{ tx.note }}</span>
+          <div class="flex items-center gap-2 truncate min-w-0">
+            <UiCategoryIcon
+              v-if="tx.categoryId"
+              :icon="catIcon(tx.categoryId)"
+              :color="catColor(tx.categoryId)"
+              :name="catName(tx.categoryId)"
+              size="xs"
+            />
+            <div class="truncate">
+              <span class="font-semibold">{{ catName(tx.categoryId) }}</span>
+              <span class="text-[var(--zest-fg-muted)]"> · {{ accName(tx.accountId) }}</span>
+              <span v-if="tx.note" class="text-[var(--zest-fg-muted)]"> · {{ tx.note }}</span>
+            </div>
           </div>
           <span class="font-bold tabular-nums shrink-0">
             {{ displayAmount(tx.type === 'expense' ? -tx.amount : tx.amount, { signed: tx.type !== 'transfer' }) }}

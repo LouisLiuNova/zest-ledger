@@ -135,6 +135,8 @@ export function createAuthRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
       themeStyle: prefs?.themeStyle ?? 'bento',
       colorMode: prefs?.colorMode ?? 'system',
       expenseColorScheme: prefs?.expenseColorScheme ?? 'red_expense_green_income',
+      iconPack: prefs?.iconPack ?? 'lucide',
+      homeLayout: prefs?.homeLayout ?? 'bento',
       privacyMasked: Boolean(prefs?.privacyMasked ?? false),
       defaultAccountId: prefs?.defaultAccountId ?? null,
       timezone: prefs?.timezone ?? deps.config.defaultTimezone,

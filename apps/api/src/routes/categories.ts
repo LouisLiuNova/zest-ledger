@@ -8,6 +8,7 @@ import {
 import { asc, eq, sql } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import { categories, transactions } from '../db/schema.js';
+import { seedDefaultCatalog } from '../db/seed.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { csrfTokenMiddleware, originGuardMiddleware } from '../middleware/csrf.js';
 import type { AppBindings, AppDeps } from '../types.js';
@@ -285,6 +286,49 @@ export function createCategoriesRouter(deps: AppDeps): OpenAPIHono<AppBindings> 
 
       deps.dbCtx.db.delete(categories).where(eq(categories.id, id)).run();
       return c.json({ ok: true }, 200);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/seed-defaults',
+      tags: ['Categories'],
+      responses: {
+        200: {
+          description: 'Seed missing default iCost categories idempotently',
+          content: {
+            'application/json': {
+              schema: z.object({
+                addedCount: z.number(),
+                items: z.array(CategoryDtoSchema),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    (c) => {
+      const before = deps.dbCtx.db
+        .select({ count: sql<number>`count(*)` })
+        .from(categories)
+        .get()?.count ?? 0;
+
+      seedDefaultCatalog(deps.dbCtx, { includeStarterAccounts: false });
+
+      const items = deps.dbCtx.db
+        .select()
+        .from(categories)
+        .orderBy(asc(categories.sortOrder), asc(categories.createdAt))
+        .all();
+
+      return c.json(
+        {
+          addedCount: Math.max(0, items.length - before),
+          items,
+        },
+        200,
+      );
     },
   );
 

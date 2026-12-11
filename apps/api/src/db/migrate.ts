@@ -1,6 +1,6 @@
 import type { DbContext } from './client.js';
 
-export const CURRENT_SCHEMA_VERSION = '1';
+export const CURRENT_SCHEMA_VERSION = '2';
 
 const MIGRATION_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS schema_meta (
@@ -61,6 +61,8 @@ const MIGRATION_STATEMENTS = [
     theme_style TEXT NOT NULL DEFAULT 'bento',
     color_mode TEXT NOT NULL DEFAULT 'system',
     expense_color_scheme TEXT NOT NULL DEFAULT 'red_expense_green_income',
+    icon_pack TEXT NOT NULL DEFAULT 'lucide',
+    home_layout TEXT NOT NULL DEFAULT 'bento',
     privacy_masked INTEGER NOT NULL DEFAULT 0,
     default_account_id TEXT REFERENCES accounts(id) ON DELETE SET NULL,
     timezone TEXT NOT NULL DEFAULT 'Asia/Shanghai',
@@ -181,12 +183,28 @@ const MIGRATION_STATEMENTS = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_budgets_ym_cat ON budgets (year_month, COALESCE(category_id, '__TOTAL__'));`,
 ];
 
+function ensureColumn(
+  ctx: DbContext,
+  table: string,
+  column: string,
+  definition: string,
+): void {
+  const cols = ctx.sqlite
+    .query(`PRAGMA table_info(${table})`)
+    .all() as Array<{ name: string }>;
+  if (!cols.some((c) => c.name === column)) {
+    ctx.sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
+  }
+}
+
 export function runMigrations(ctx: DbContext): void {
   const now = Date.now();
   ctx.sqlite.transaction(() => {
     for (const stmt of MIGRATION_STATEMENTS) {
       ctx.sqlite.exec(stmt);
     }
+    ensureColumn(ctx, 'user_preferences', 'icon_pack', `TEXT NOT NULL DEFAULT 'lucide'`);
+    ensureColumn(ctx, 'user_preferences', 'home_layout', `TEXT NOT NULL DEFAULT 'bento'`);
     ctx.sqlite
       .query(
         `INSERT INTO schema_meta (key, value, updated_at)

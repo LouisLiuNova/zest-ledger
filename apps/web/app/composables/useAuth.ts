@@ -1,4 +1,4 @@
-import type { ColorMode, ExpenseColorScheme, ThemeStyle } from '@zest/shared';
+import type { ColorMode, ExpenseColorScheme, HomeLayout, IconPack, ThemeStyle } from '@zest/shared';
 
 export interface AuthState {
   checked: boolean;
@@ -33,6 +33,8 @@ export function useAuth() {
           themeStyle: ThemeStyle;
           colorMode: ColorMode;
           expenseColorScheme: ExpenseColorScheme;
+          iconPack: IconPack;
+          homeLayout: HomeLayout;
           privacyMasked: boolean;
           defaultAccountId: string | null;
           timezone: string;

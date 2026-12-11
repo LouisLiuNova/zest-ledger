@@ -93,6 +93,8 @@ export const userPreferences = sqliteTable('user_preferences', {
   expenseColorScheme: text('expense_color_scheme')
     .notNull()
     .default('red_expense_green_income'),
+  iconPack: text('icon_pack').notNull().default('lucide'),
+  homeLayout: text('home_layout').notNull().default('bento'),
   privacyMasked: integer('privacy_masked', { mode: 'boolean' }).notNull().default(false),
   defaultAccountId: text('default_account_id').references(() => accounts.id, {
     onDelete: 'set null',

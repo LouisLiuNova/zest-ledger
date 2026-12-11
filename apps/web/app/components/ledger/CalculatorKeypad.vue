@@ -64,51 +64,65 @@ function handleMainAction(keepOpen = false) {
 
 <template>
   <div class="grid grid-cols-4 gap-2 select-none" data-testid="calculator-keypad">
-    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('7')">7</button>
-    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('8')">8</button>
-    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('9')">9</button>
+    <!-- 第 1 行：1 2 3 退格 -->
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('1')">1</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('2')">2</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('3')">3</button>
     <button
       type="button"
       class="zest-keypad-btn min-h-[46px] flex items-center justify-center text-[var(--zest-fg-muted)] cursor-pointer"
       aria-label="退格"
       data-testid="key-backspace"
       @click="backspace"
-      @dblclick="clearAll"
     >
       <Delete class="w-5 h-5" />
     </button>
 
+    <!-- 第 2 行：4 5 6 + -->
     <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('4')">4</button>
     <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('5')">5</button>
     <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('6')">6</button>
     <button type="button" class="zest-keypad-btn min-h-[46px] text-lg font-bold text-[var(--zest-primary)] cursor-pointer" data-testid="key-plus" @click="appendToken('+')">+</button>
 
-    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('1')">1</button>
-    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('2')">2</button>
-    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('3')">3</button>
+    <!-- 第 3 行：7 8 9 - -->
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('7')">7</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('8')">8</button>
+    <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('9')">9</button>
     <button type="button" class="zest-keypad-btn min-h-[46px] text-lg font-bold text-[var(--zest-primary)] cursor-pointer" data-testid="key-minus" @click="appendToken('-')">-</button>
 
+    <!-- 第 4 行：. 0 × ÷ -->
     <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('.')">.</button>
     <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold cursor-pointer" @click="appendToken('0')">0</button>
     <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold text-[var(--zest-fg-muted)] cursor-pointer" @click="appendToken('×')">×</button>
     <button type="button" class="zest-keypad-btn min-h-[46px] text-base font-bold text-[var(--zest-fg-muted)] cursor-pointer" @click="appendToken('÷')">÷</button>
 
-    <div class="col-span-4 flex gap-2 pt-0.5">
+    <!-- 第 5 行：AC 清零 + 再记一笔 + 记一笔 / = -->
+    <div class="col-span-4 grid grid-cols-4 gap-2 pt-0.5">
+      <button
+        type="button"
+        class="zest-keypad-btn min-h-[46px] text-xs font-bold text-rose-500 dark:text-rose-400 cursor-pointer"
+        aria-label="清零"
+        data-testid="key-ac"
+        @click="clearAll"
+      >
+        AC
+      </button>
       <button
         v-if="!isEditing && !hasOperator"
         type="button"
         title="保存并再记一笔"
-        class="zest-keypad-btn min-h-[46px] px-3.5 flex items-center justify-center gap-1.5 text-xs font-semibold text-[var(--zest-primary)] cursor-pointer whitespace-nowrap"
+        class="zest-keypad-btn min-h-[46px] px-2 flex items-center justify-center gap-1 text-xs font-semibold text-[var(--zest-primary)] cursor-pointer whitespace-nowrap"
         :disabled="submitting"
         data-testid="quick-add-save-next"
         @click="handleMainAction(true)"
       >
-        <PlusCircle class="w-4 h-4" />
-        <span>再记一笔</span>
+        <PlusCircle class="w-3.5 h-3.5 shrink-0" />
+        <span>再记</span>
       </button>
       <button
         type="button"
-        class="flex-1 zest-btn-primary min-h-[46px] px-4 font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+        class="zest-btn-primary min-h-[46px] px-4 font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+        :class="!isEditing && !hasOperator ? 'col-span-2' : 'col-span-3'"
         :disabled="submitting"
         data-testid="quick-add-submit"
         @click="handleMainAction(false)"

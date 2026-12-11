@@ -123,7 +123,7 @@ describe('Master data: accounts, credit card helpers, categories, tags & prefere
     });
     expect(badCat.status).toBe(400);
 
-    // 偏好持久化
+    // 偏好持久化（含图标集与首页布局）
     const prefRes = await app.request('/api/v1/preferences', {
       method: 'PATCH',
       headers,
@@ -131,6 +131,8 @@ describe('Master data: accounts, credit card helpers, categories, tags & prefere
         themeStyle: 'candy',
         colorMode: 'dark',
         expenseColorScheme: 'green_expense_red_income',
+        iconPack: 'solar',
+        homeLayout: 'split',
         privacyMasked: true,
       }),
     });
@@ -138,11 +140,29 @@ describe('Master data: accounts, credit card helpers, categories, tags & prefere
 
     const meRes = await app.request('/api/v1/auth/me', { headers });
     const meJson = (await meRes.json()) as {
-      preferences: { themeStyle: string; colorMode: string; privacyMasked: boolean };
+      preferences: {
+        themeStyle: string;
+        colorMode: string;
+        iconPack: string;
+        homeLayout: string;
+        privacyMasked: boolean;
+      };
     };
     expect(meJson.preferences.themeStyle).toBe('candy');
     expect(meJson.preferences.colorMode).toBe('dark');
+    expect(meJson.preferences.iconPack).toBe('solar');
+    expect(meJson.preferences.homeLayout).toBe('split');
     expect(meJson.preferences.privacyMasked).toBe(true);
+
+    // 幂等补全官方预设分类
+    const seedRes = await app.request('/api/v1/categories/seed-defaults', {
+      method: 'POST',
+      headers,
+    });
+    expect(seedRes.status).toBe(200);
+    const seedJson = (await seedRes.json()) as { addedCount: number; items: Array<{ id: string }> };
+    expect(seedJson.addedCount).toBe(0);
+    expect(seedJson.items.length).toBeGreaterThan(60);
 
     // 创建标签与防重复
     const tag1 = await app.request('/api/v1/tags', {

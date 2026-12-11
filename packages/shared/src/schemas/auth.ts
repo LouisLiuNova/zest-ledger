@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
   COLOR_MODES,
   EXPENSE_COLOR_SCHEMES,
+  HOME_LAYOUTS,
+  ICON_PACKS,
   THEME_STYLES,
 } from '../constants/index.js';
 
@@ -20,6 +22,8 @@ export const PreferencesSchema = z.object({
   themeStyle: z.enum(THEME_STYLES),
   colorMode: z.enum(COLOR_MODES),
   expenseColorScheme: z.enum(EXPENSE_COLOR_SCHEMES),
+  iconPack: z.enum(ICON_PACKS).default('lucide'),
+  homeLayout: z.enum(HOME_LAYOUTS).default('bento'),
   privacyMasked: z.boolean(),
   defaultAccountId: z.string().nullable(),
   timezone: z.string().min(1).max(64),

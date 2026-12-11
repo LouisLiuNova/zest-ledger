@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { formatFenToYuan, getCurrentYearMonth } from '@zest/shared';
 import {
+  ArrowLeftRight,
   ArrowRight,
   BellRing,
   Plus,
+  Scale,
   TrendingDown,
   TrendingUp,
   Wallet,
@@ -69,6 +71,10 @@ function getCatColor(tx: { type: string; categoryId: string | null }) {
   if (tx.type === 'transfer') return '#3B82F6';
   if (tx.type === 'balance_adjustment') return '#64748B';
   return categories.value.find((c) => c.id === tx.categoryId)?.color || '#FF6B4A';
+}
+
+function getCatIcon(tx: { type: string; categoryId: string | null }) {
+  return categories.value.find((c) => c.id === tx.categoryId)?.icon || 'tag';
 }
 
 function getAccName(id: string) {
@@ -250,11 +256,20 @@ onMounted(async () => {
           >
             <div class="flex items-center gap-3 min-w-0">
               <span
+                v-if="tx.type === 'transfer' || tx.type === 'balance_adjustment'"
                 class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
                 :style="{ backgroundColor: getCatColor(tx) }"
               >
-                {{ getCatName(tx).slice(0, 1) }}
+                <ArrowLeftRight v-if="tx.type === 'transfer'" class="w-4 h-4" />
+                <Scale v-else class="w-4 h-4" />
               </span>
+              <UiCategoryIcon
+                v-else
+                :icon="getCatIcon(tx)"
+                :color="getCatColor(tx)"
+                :name="getCatName(tx)"
+                size="md"
+              />
               <div class="min-w-0">
                 <div class="text-sm font-semibold truncate">
                   {{ getCatName(tx) }}

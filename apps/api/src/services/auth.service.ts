@@ -94,6 +94,8 @@ export async function initAdminAccount(
         themeStyle: 'bento',
         colorMode: 'system',
         expenseColorScheme: 'red_expense_green_income',
+        iconPack: 'lucide',
+        homeLayout: 'bento',
         privacyMasked: false,
         defaultAccountId: options.includeStarterAccounts === false ? null : 'acc_wechat',
         timezone: options.timezone || DEFAULT_TIMEZONE,

@@ -385,7 +385,7 @@ onMounted(async () => {
           >
             <div class="flex items-center justify-between gap-2 text-xs">
               <div class="flex items-center gap-2 font-semibold">
-                <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: cat.color }" />
+                <UiCategoryIcon :icon="cat.icon" :color="cat.color" :name="cat.name" size="xs" />
                 <span>{{ cat.name }}</span>
               </div>
               <span

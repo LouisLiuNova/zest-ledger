@@ -1,8 +1,21 @@
-import type { ColorMode, ExpenseColorScheme, ThemeStyle } from '@zest/shared';
+import type { ColorMode, ExpenseColorScheme, HomeLayout, IconPack, ThemeStyle } from '@zest/shared';
 
 const STORAGE_THEME_KEY = 'zest:theme_style';
 const STORAGE_COLOR_KEY = 'zest:color_mode';
 const STORAGE_EXPENSE_KEY = 'zest:expense_scheme';
+const STORAGE_ICON_PACK_KEY = 'zest:icon_pack';
+const STORAGE_HOME_LAYOUT_KEY = 'zest:home_layout';
+
+export const HOME_LAYOUT_OPTIONS: ReadonlyArray<{
+  id: HomeLayout;
+  name: string;
+  desc: string;
+}> = [
+  { id: 'bento', name: 'A · 四维 Bento 驾驶舱', desc: '四维等宽可点卡片 + 预算主力 + 最近流水' },
+  { id: 'command', name: 'C · 精简指挥中心', desc: '资产状态条 + 进度四维卡 + 高密度明细' },
+  { id: 'split', name: 'E · 左右主从分栏', desc: '左常驻四维导览 + 右实时详情主面板' },
+  { id: 'zen', name: 'F · 禅意留白日报', desc: '舒适单列留白 + 自然语言预算聚焦' },
+];
 
 export const THEME_OPTIONS: ReadonlyArray<{
   id: ThemeStyle;
@@ -43,6 +56,8 @@ export function useTheme() {
     'zest-expense-scheme',
     () => 'red_expense_green_income',
   );
+  const iconPack = useState<IconPack>('zest-icon-pack', () => 'lucide');
+  const homeLayout = useState<HomeLayout>('zest-home-layout', () => 'bento');
   const resolvedDark = useState<boolean>('zest-resolved-dark', () => false);
 
   function computeIsDark(mode: ColorMode): boolean {
@@ -81,6 +96,8 @@ export function useTheme() {
       localStorage.setItem(STORAGE_THEME_KEY, themeStyle.value);
       localStorage.setItem(STORAGE_COLOR_KEY, colorMode.value);
       localStorage.setItem(STORAGE_EXPENSE_KEY, expenseColorScheme.value);
+      localStorage.setItem(STORAGE_ICON_PACK_KEY, iconPack.value);
+      localStorage.setItem(STORAGE_HOME_LAYOUT_KEY, homeLayout.value);
     } catch {
       // ignore storage errors
     }
@@ -92,10 +109,18 @@ export function useTheme() {
       const s = localStorage.getItem(STORAGE_THEME_KEY) as ThemeStyle | null;
       const c = localStorage.getItem(STORAGE_COLOR_KEY) as ColorMode | null;
       const e = localStorage.getItem(STORAGE_EXPENSE_KEY) as ExpenseColorScheme | null;
+      const ip = localStorage.getItem(STORAGE_ICON_PACK_KEY) as IconPack | null;
+      const hl = localStorage.getItem(STORAGE_HOME_LAYOUT_KEY) as HomeLayout | null;
       if (s && ['bento', 'candy', 'glass', 'precision'].includes(s)) themeStyle.value = s;
       if (c && ['light', 'dark', 'system'].includes(c)) colorMode.value = c;
       if (e && ['red_expense_green_income', 'green_expense_red_income'].includes(e)) {
         expenseColorScheme.value = e;
+      }
+      if (ip && ['lucide', 'solar', 'fluent-emoji-flat', 'mingcute'].includes(ip)) {
+        iconPack.value = ip;
+      }
+      if (hl && ['bento', 'command', 'split', 'zen'].includes(hl)) {
+        homeLayout.value = hl;
       }
     } catch {
       // ignore
@@ -107,10 +132,14 @@ export function useTheme() {
     themeStyle?: ThemeStyle;
     colorMode?: ColorMode;
     expenseColorScheme?: ExpenseColorScheme;
+    iconPack?: IconPack;
+    homeLayout?: HomeLayout;
   }) {
     if (prefs.themeStyle) themeStyle.value = prefs.themeStyle;
     if (prefs.colorMode) colorMode.value = prefs.colorMode;
     if (prefs.expenseColorScheme) expenseColorScheme.value = prefs.expenseColorScheme;
+    if (prefs.iconPack) iconPack.value = prefs.iconPack;
+    if (prefs.homeLayout) homeLayout.value = prefs.homeLayout;
     persistLocal();
     applyToDom();
   }
@@ -154,10 +183,22 @@ export function useTheme() {
     applyToDom();
   }
 
+  function setIconPack(next: IconPack) {
+    iconPack.value = next;
+    persistLocal();
+  }
+
+  function setHomeLayout(next: HomeLayout) {
+    homeLayout.value = next;
+    persistLocal();
+  }
+
   return {
     themeStyle,
     colorMode,
     expenseColorScheme,
+    iconPack,
+    homeLayout,
     resolvedDark,
     hydrateFromLocal,
     applyToDom,
@@ -165,5 +206,7 @@ export function useTheme() {
     setThemeStyle,
     setColorMode,
     setExpenseColorScheme,
+    setIconPack,
+    setHomeLayout,
   };
 }
