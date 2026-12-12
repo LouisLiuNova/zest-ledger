@@ -133,7 +133,7 @@ export function createApp(options: CreateAppOptions): OpenAPIHono<AppBindings> {
     openapi: '3.1.0',
     info: {
       title: 'Zest 轻柚 API',
-      version: '0.1.0',
+      version: '0.2.0',
       description: '个人单用户私有部署记账应用 REST API',
     },
   });

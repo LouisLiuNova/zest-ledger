@@ -1,6 +1,6 @@
 {
   "name": "zest-ledger",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Zest 轻柚 — 个人私有部署全栈记账应用",
   "workspaces": [

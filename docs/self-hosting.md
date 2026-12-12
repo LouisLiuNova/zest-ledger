@@ -11,7 +11,7 @@ docker compose exec app bun run cli init-admin
 
 ### 方式 B：直接拉取 Docker Hub 多架构预构建镜像（`linux/amd64` / `linux/arm64`）
 
-CI 在合入 `main` 或发布 `v*` 版本标签时会自动推送多架构镜像 `<DOCKERHUB_USERNAME>/zest-ledger:latest` 与版本标签（如 `:0.1.0`）。可在 `compose.yaml` 中将 `image` 替换为对应镜像地址后执行：
+CI 在合入 `main` 或发布 `v*` 版本标签时会自动推送多架构镜像 `<DOCKERHUB_USERNAME>/zest-ledger:latest` 与版本标签（如 `:0.2.0`）。可在 `compose.yaml` 中将 `image` 替换为对应镜像地址后执行：
 
 ```bash
 docker compose pull
