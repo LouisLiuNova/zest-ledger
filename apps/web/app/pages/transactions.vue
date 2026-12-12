@@ -440,7 +440,7 @@ onMounted(async () => {
     </template>
 
     <!-- 03. 原生月历账单视图 -->
-    <UiCard v-else glass>
+    <UiCard v-else glass class="-mx-2 md:mx-0 !px-1.5 !py-3 md:!p-[var(--zest-density-pad)]">
       <ChartsCalendarLedgerView :month="selectedMonth" :account-id="filterAccountId" />
     </UiCard>
   </div>
