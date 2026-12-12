@@ -11,16 +11,21 @@ const props = defineProps<{
 const { masked } = usePrivacyMask();
 const { expenseColorScheme, resolvedDark } = useTheme();
 
-const chartMode = ref<'combo' | 'line' | 'bar'>('combo');
 const showIncome = ref(true);
 const showExpense = ref(true);
 const showNet = ref(true);
 
-const modeOptions = [
-  { value: 'combo', label: '组合' },
-  { value: 'line', label: '折线' },
-  { value: 'bar', label: '条形' },
-] as const;
+function formatAxisPeriod(raw: string): string {
+  // YYYY-MM-DD -> MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    return raw.slice(5);
+  }
+  // YYYY-MM -> M月
+  if (/^\d{4}-\d{2}$/.test(raw)) {
+    return `${Number(raw.slice(5, 7))}月`;
+  }
+  return raw;
+}
 
 const option = computed<EChartsCoreOption | null>(() => {
   if (!props.data || props.data.series.length === 0) return null;
@@ -37,38 +42,43 @@ const option = computed<EChartsCoreOption | null>(() => {
   const series: any[] = [];
 
   if (showIncome.value) {
-    const asLine = chartMode.value === 'line';
     series.push({
       name: '收入',
-      type: asLine ? 'line' : 'bar',
-      smooth: asLine,
+      type: 'line',
+      smooth: true,
+      showSymbol: periods.length <= 12,
+      symbolSize: 5,
       data: props.data.series.map((s) => s.income),
-      itemStyle: { color: incomeColor, borderRadius: asLine ? 0 : [4, 4, 0, 0] },
-      ...(asLine ? { lineStyle: { width: 2.5 }, areaStyle: { opacity: 0.08 } } : {}),
+      itemStyle: { color: incomeColor },
+      lineStyle: { width: 2.5 },
+      areaStyle: { opacity: 0.08 },
     });
   }
 
   if (showExpense.value) {
-    const asLine = chartMode.value === 'line';
     series.push({
       name: '支出',
-      type: asLine ? 'line' : 'bar',
-      smooth: asLine,
+      type: 'line',
+      smooth: true,
+      showSymbol: periods.length <= 12,
+      symbolSize: 5,
       data: props.data.series.map((s) => s.expense),
-      itemStyle: { color: expenseColor, borderRadius: asLine ? 0 : [4, 4, 0, 0] },
-      ...(asLine ? { lineStyle: { width: 2.5 }, areaStyle: { opacity: 0.08 } } : {}),
+      itemStyle: { color: expenseColor },
+      lineStyle: { width: 2.5 },
+      areaStyle: { opacity: 0.08 },
     });
   }
 
   if (showNet.value) {
-    const asBar = chartMode.value === 'bar';
     series.push({
       name: '净结余',
-      type: asBar ? 'bar' : 'line',
-      smooth: !asBar,
+      type: 'line',
+      smooth: true,
+      showSymbol: periods.length <= 12,
+      symbolSize: 5,
       data: props.data.series.map((s) => s.net),
-      itemStyle: { color: netColor, borderRadius: asBar ? [4, 4, 0, 0] : 0 },
-      ...(asBar ? {} : { lineStyle: { width: 2.5 } }),
+      itemStyle: { color: netColor },
+      lineStyle: { width: 2.5 },
     });
   }
 
@@ -77,10 +87,19 @@ const option = computed<EChartsCoreOption | null>(() => {
       trigger: 'axis',
       valueFormatter: (val: number) => (masked.value ? '¥••••' : `¥${formatFenToYuan(val)}`),
     },
-    grid: { left: 52, right: 16, top: 18, bottom: 28 },
+    grid: { left: 48, right: 24, top: 18, bottom: 32 },
     xAxis: {
       type: 'category',
+      boundaryGap: false,
       data: periods,
+      axisLabel: {
+        formatter: formatAxisPeriod,
+        hideOverlap: true,
+        showMinLabel: true,
+        showMaxLabel: true,
+        margin: 10,
+        fontSize: 11,
+      },
     },
     yAxis: {
       type: 'value',
@@ -95,49 +114,38 @@ const option = computed<EChartsCoreOption | null>(() => {
 
 <template>
   <div class="space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          class="px-2.5 py-1 rounded-full text-xs border border-[var(--zest-border)] flex items-center gap-1.5 cursor-pointer transition-opacity"
-          :class="showIncome ? 'bg-[var(--zest-surface)] font-semibold' : 'opacity-45'"
-          @click="showIncome = !showIncome"
-        >
-          <span class="w-2 h-2 rounded-full bg-[var(--zest-income)]" />
-          <span>收入</span>
-        </button>
-        <button
-          type="button"
-          class="px-2.5 py-1 rounded-full text-xs border border-[var(--zest-border)] flex items-center gap-1.5 cursor-pointer transition-opacity"
-          :class="showExpense ? 'bg-[var(--zest-surface)] font-semibold' : 'opacity-45'"
-          @click="showExpense = !showExpense"
-        >
-          <span class="w-2 h-2 rounded-full bg-[var(--zest-expense)]" />
-          <span>支出</span>
-        </button>
-        <button
-          type="button"
-          class="px-2.5 py-1 rounded-full text-xs border border-[var(--zest-border)] flex items-center gap-1.5 cursor-pointer transition-opacity"
-          :class="showNet ? 'bg-[var(--zest-surface)] font-semibold' : 'opacity-45'"
-          @click="showNet = !showNet"
-        >
-          <span class="w-2 h-2 rounded-full bg-indigo-500" />
-          <span>净结余</span>
-        </button>
-      </div>
-
-      <UiSegmentedControl
-        v-model="chartMode"
-        :options="modeOptions"
-        :full-width="false"
-        size="sm"
-        aria-label="收支走势图表形态"
-      />
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button
+        type="button"
+        class="px-2.5 py-1 rounded-full text-xs border border-[var(--zest-border)] flex items-center gap-1.5 cursor-pointer transition-opacity"
+        :class="showIncome ? 'bg-[var(--zest-surface)] font-semibold' : 'opacity-45'"
+        @click="showIncome = !showIncome"
+      >
+        <span class="w-2 h-2 rounded-full bg-[var(--zest-income)]" />
+        <span>收入</span>
+      </button>
+      <button
+        type="button"
+        class="px-2.5 py-1 rounded-full text-xs border border-[var(--zest-border)] flex items-center gap-1.5 cursor-pointer transition-opacity"
+        :class="showExpense ? 'bg-[var(--zest-surface)] font-semibold' : 'opacity-45'"
+        @click="showExpense = !showExpense"
+      >
+        <span class="w-2 h-2 rounded-full bg-[var(--zest-expense)]" />
+        <span>支出</span>
+      </button>
+      <button
+        type="button"
+        class="px-2.5 py-1 rounded-full text-xs border border-[var(--zest-border)] flex items-center gap-1.5 cursor-pointer transition-opacity"
+        :class="showNet ? 'bg-[var(--zest-surface)] font-semibold' : 'opacity-45'"
+        @click="showNet = !showNet"
+      >
+        <span class="w-2 h-2 rounded-full bg-indigo-500" />
+        <span>净结余</span>
+      </button>
     </div>
 
     <ChartsEChartCanvas
       :option="option"
-      :replay-key="`cashflow-${chartMode}`"
       height-class="h-72"
       empty-text="暂无趋势数据"
     />

@@ -311,36 +311,38 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await page.getByRole('button', { name: '核对入账' }).first().click();
     await page.getByRole('button', { name: '确认入账', exact: true }).click();
 
-    // 5. 验证统计洞察单页流（零顶层 Tab + 视口懒加载 + 月历直达流水页）
+    // 5. 验证统计洞察单页流（热力图置顶、收支纯折线支持近一周/近一月、预算节奏置底、资产纯折线）
     await page.goto('/analytics');
+    await expect(page.getByTestId('analytics-mode-month')).toContainText('本月');
+    await expect(page.getByTestId('analytics-mode-year')).toContainText('本年');
+    await expect(page.getByTestId('chart-05-heatmap')).toBeVisible();
+    await expect(page.getByTestId('annual-heatmap-wrapper').locator('svg').first()).toBeVisible();
     await expect(page.getByTestId('chart-02-trend')).toBeVisible();
     await expect(page.getByTestId('chart-01-breakdown')).toBeVisible();
     await expect(page.getByTestId('chart-11-tags-top')).toBeVisible();
-    await expect(page.getByTestId('chart-07-pace')).toBeVisible();
 
     const firstCanvas = page.locator('canvas').first();
     await expect(firstCanvas).toBeVisible();
     const box = await firstCanvas.boundingBox();
     expect((box?.width ?? 0) > 100 && (box?.height ?? 0) > 100).toBe(true);
 
-    await page.getByTestId('chart-02-trend').getByRole('radio', { name: '折线' }).click();
-    await page.getByTestId('chart-02-trend').getByRole('radio', { name: '条形' }).click();
+    await page.getByTestId('chart-02-trend').getByRole('radio', { name: '最近一周' }).click();
+    await page.getByTestId('chart-02-trend').getByRole('radio', { name: '最近一月' }).click();
 
-    // 滚动到下半区触发视口懒加载：资金流向、年度热力图与资产概览
+    // 滚动到下半区校验资金流向、资产概览与最底部的预算消耗节奏
     const sankeyCard = page.getByTestId('chart-06-sankey');
     await sankeyCard.scrollIntoViewIfNeeded();
     await expect(sankeyCard).toBeVisible();
-
-    const heatmapCard = page.getByTestId('chart-05-heatmap');
-    await heatmapCard.scrollIntoViewIfNeeded();
-    await expect(heatmapCard).toBeVisible();
-    await expect(page.getByTestId('annual-heatmap-wrapper').locator('svg').first()).toBeVisible();
 
     const assetsSection = page.getByTestId('analytics-assets-section');
     await assetsSection.scrollIntoViewIfNeeded();
     await expect(page.getByTestId('chart-04-networth')).toBeVisible();
     await expect(page.getByTestId('chart-08-treemap')).toBeVisible();
     await assetsSection.getByRole('radio', { name: '近1年' }).click();
+
+    const paceCard = page.getByTestId('chart-07-pace');
+    await paceCard.scrollIntoViewIfNeeded();
+    await expect(paceCard).toBeVisible();
 
     // 从统计页快捷直达流水页月历账单并校验单日联动
     await page.getByTestId('analytics-open-calendar').scrollIntoViewIfNeeded();
