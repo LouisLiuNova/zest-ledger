@@ -329,16 +329,26 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await page.getByTestId('chart-02-trend').getByRole('radio', { name: '最近一周' }).click();
     await page.getByTestId('chart-02-trend').getByRole('radio', { name: '最近一月' }).click();
 
-    // 滚动到下半区校验资金流向、资产概览与最底部的预算消耗节奏
+    // 下拉切换走势指标：支出（默认） -> 收入 -> 净资产（并支持切换近1年）
+    const metricTrigger = page.getByRole('combobox', { name: '切换走势指标' });
+    await expect(metricTrigger).toContainText('支出');
+    await metricTrigger.click();
+    await page.getByRole('option', { name: '收入' }).click();
+    await expect(metricTrigger).toContainText('收入');
+    await metricTrigger.click();
+    await page.getByRole('option', { name: '净资产' }).click();
+    await expect(metricTrigger).toContainText('净资产');
+    await page.getByTestId('chart-02-trend').getByRole('radio', { name: '近1年' }).click();
+
+    // 滚动到下半区校验资金流向、资产概览（不再有独立净资产走势卡）与最底部的预算消耗节奏
     const sankeyCard = page.getByTestId('chart-06-sankey');
     await sankeyCard.scrollIntoViewIfNeeded();
     await expect(sankeyCard).toBeVisible();
 
     const assetsSection = page.getByTestId('analytics-assets-section');
     await assetsSection.scrollIntoViewIfNeeded();
-    await expect(page.getByTestId('chart-04-networth')).toBeVisible();
+    await expect(page.getByTestId('chart-04-networth')).toHaveCount(0);
     await expect(page.getByTestId('chart-08-treemap')).toBeVisible();
-    await assetsSection.getByRole('radio', { name: '近1年' }).click();
 
     const paceCard = page.getByTestId('chart-07-pace');
     await paceCard.scrollIntoViewIfNeeded();

@@ -2,33 +2,39 @@
 import { formatFenToYuan } from '@zest/shared';
 import type { EChartsCoreOption } from 'echarts/core';
 
+export type TrendMetric = 'expense' | 'income' | 'netWorth';
+
 const props = defineProps<{
-  data: {
+  metric: TrendMetric;
+  cashflowData: {
     series: Array<{ period: string; income: number; expense: number; net: number }>;
+  } | null;
+  netWorthData: {
+    series: Array<{ month: string; totalAssets: number; totalLiabilities: number; netWorth: number }>;
   } | null;
 }>();
 
 const { masked } = usePrivacyMask();
-const { expenseColorScheme, resolvedDark } = useTheme();
-
-const showIncome = ref(true);
-const showExpense = ref(true);
-const showNet = ref(true);
+const { themeStyle, themePalette, expenseColorScheme, resolvedDark } = useTheme();
 
 function formatAxisPeriod(raw: string): string {
   // YYYY-MM-DD -> MM-DD
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
     return raw.slice(5);
   }
-  // YYYY-MM -> M月
+  // YYYY-MM -> YY/MM (netWorth) 或 M月 (本年按月)
   if (/^\d{4}-\d{2}$/.test(raw)) {
-    return `${Number(raw.slice(5, 7))}月`;
+    return props.metric === 'netWorth'
+      ? `${raw.slice(2, 4)}/${raw.slice(5, 7)}`
+      : `${Number(raw.slice(5, 7))}月`;
   }
   return raw;
 }
 
 const option = computed<EChartsCoreOption | null>(() => {
-  if (!props.data || props.data.series.length === 0) return null;
+  void themeStyle.value;
+  void themePalette.value;
+
   const isRedExpense = expenseColorScheme.value === 'red_expense_green_income';
   const expenseColor = isRedExpense
     ? resolvedDark.value ? '#F87171' : '#EF4444'
@@ -36,51 +42,78 @@ const option = computed<EChartsCoreOption | null>(() => {
   const incomeColor = isRedExpense
     ? resolvedDark.value ? '#34D399' : '#10B981'
     : resolvedDark.value ? '#F87171' : '#EF4444';
-  const netColor = resolvedDark.value ? '#818CF8' : '#6366F1';
+  const primaryCss = import.meta.client
+    ? getComputedStyle(document.documentElement).getPropertyValue('--zest-primary').trim()
+    : '';
+  const netWorthColor = primaryCss || (resolvedDark.value ? '#FF785A' : '#FF6B4A');
 
-  const periods = props.data.series.map((s) => s.period);
-  const series: any[] = [];
+  if (props.metric === 'netWorth') {
+    const rows = props.netWorthData?.series ?? [];
+    if (rows.length === 0) return null;
+    const months = rows.map((s) => s.month);
 
-  if (showIncome.value) {
-    series.push({
-      name: '收入',
-      type: 'line',
-      smooth: true,
-      showSymbol: periods.length <= 12,
-      symbolSize: 5,
-      data: props.data.series.map((s) => s.income),
-      itemStyle: { color: incomeColor },
-      lineStyle: { width: 2.5 },
-      areaStyle: { opacity: 0.08 },
-    });
+    return {
+      tooltip: {
+        trigger: 'axis',
+        formatter: (params: any) => {
+          const item = Array.isArray(params) ? params[0] : params;
+          const idx = item?.dataIndex ?? 0;
+          const row = rows[idx];
+          if (!row) return '';
+          if (masked.value) {
+            return `${row.month}<br/>净资产：¥••••<br/>总资产：¥•••• · 总负债：¥••••`;
+          }
+          return [
+            `<strong>${row.month}</strong>`,
+            `净资产：<strong>¥${formatFenToYuan(row.netWorth)}</strong>`,
+            `总资产：¥${formatFenToYuan(row.totalAssets)}`,
+            `总负债：¥${formatFenToYuan(row.totalLiabilities)}`,
+          ].join('<br/>');
+        },
+      },
+      grid: { left: 52, right: 24, top: 18, bottom: 32 },
+      xAxis: {
+        type: 'category',
+        boundaryGap: false,
+        data: months,
+        axisLabel: {
+          formatter: formatAxisPeriod,
+          hideOverlap: true,
+          showMinLabel: true,
+          showMaxLabel: true,
+          margin: 10,
+          fontSize: 11,
+        },
+      },
+      yAxis: {
+        type: 'value',
+        axisLabel: {
+          formatter: (val: number) => (masked.value ? '••' : `${Math.round(val / 100)}`),
+        },
+      },
+      series: [
+        {
+          name: '净资产',
+          type: 'line',
+          smooth: true,
+          showSymbol: months.length <= 12,
+          symbolSize: 6,
+          data: rows.map((s) => s.netWorth),
+          itemStyle: { color: netWorthColor },
+          lineStyle: { width: 2.8 },
+          areaStyle: { opacity: 0.12 },
+        },
+      ],
+    };
   }
 
-  if (showExpense.value) {
-    series.push({
-      name: '支出',
-      type: 'line',
-      smooth: true,
-      showSymbol: periods.length <= 12,
-      symbolSize: 5,
-      data: props.data.series.map((s) => s.expense),
-      itemStyle: { color: expenseColor },
-      lineStyle: { width: 2.5 },
-      areaStyle: { opacity: 0.08 },
-    });
-  }
+  const rows = props.cashflowData?.series ?? [];
+  if (rows.length === 0) return null;
 
-  if (showNet.value) {
-    series.push({
-      name: '净结余',
-      type: 'line',
-      smooth: true,
-      showSymbol: periods.length <= 12,
-      symbolSize: 5,
-      data: props.data.series.map((s) => s.net),
-      itemStyle: { color: netColor },
-      lineStyle: { width: 2.5 },
-    });
-  }
+  const isExpense = props.metric === 'expense';
+  const color = isExpense ? expenseColor : incomeColor;
+  const label = isExpense ? '支出' : '收入';
+  const periods = rows.map((s) => s.period);
 
   return {
     tooltip: {
@@ -107,47 +140,32 @@ const option = computed<EChartsCoreOption | null>(() => {
         formatter: (val: number) => (masked.value ? '••' : `${Math.round(val / 100)}`),
       },
     },
-    series,
+    series: [
+      {
+        name: label,
+        type: 'line',
+        smooth: true,
+        showSymbol: periods.length <= 12,
+        symbolSize: 5,
+        data: rows.map((s) => (isExpense ? s.expense : s.income)),
+        itemStyle: { color },
+        lineStyle: { width: 2.6 },
+        areaStyle: { opacity: 0.1 },
+      },
+    ],
   };
+});
+
+const emptyText = computed(() => {
+  if (props.metric === 'netWorth') return '暂无净资产走势数据';
+  return props.metric === 'expense' ? '该时段暂无支出走势数据' : '该时段暂无收入走势数据';
 });
 </script>
 
 <template>
-  <div class="space-y-3">
-    <div class="flex flex-wrap items-center gap-1.5">
-      <button
-        type="button"
-        class="px-2.5 py-1 rounded-full text-xs border border-[var(--zest-border)] flex items-center gap-1.5 cursor-pointer transition-opacity"
-        :class="showIncome ? 'bg-[var(--zest-surface)] font-semibold' : 'opacity-45'"
-        @click="showIncome = !showIncome"
-      >
-        <span class="w-2 h-2 rounded-full bg-[var(--zest-income)]" />
-        <span>收入</span>
-      </button>
-      <button
-        type="button"
-        class="px-2.5 py-1 rounded-full text-xs border border-[var(--zest-border)] flex items-center gap-1.5 cursor-pointer transition-opacity"
-        :class="showExpense ? 'bg-[var(--zest-surface)] font-semibold' : 'opacity-45'"
-        @click="showExpense = !showExpense"
-      >
-        <span class="w-2 h-2 rounded-full bg-[var(--zest-expense)]" />
-        <span>支出</span>
-      </button>
-      <button
-        type="button"
-        class="px-2.5 py-1 rounded-full text-xs border border-[var(--zest-border)] flex items-center gap-1.5 cursor-pointer transition-opacity"
-        :class="showNet ? 'bg-[var(--zest-surface)] font-semibold' : 'opacity-45'"
-        @click="showNet = !showNet"
-      >
-        <span class="w-2 h-2 rounded-full bg-indigo-500" />
-        <span>净结余</span>
-      </button>
-    </div>
-
-    <ChartsEChartCanvas
-      :option="option"
-      height-class="h-72"
-      empty-text="暂无趋势数据"
-    />
-  </div>
+  <ChartsEChartCanvas
+    :option="option"
+    height-class="h-72"
+    :empty-text="emptyText"
+  />
 </template>

@@ -6,9 +6,10 @@ import {
   getYearBounds,
 } from '@zest/shared';
 import { CalendarDays, ChevronLeft, ChevronRight, Landmark, Sparkles } from 'lucide-vue-next';
+import type { TrendMetric } from '~/components/charts/CashflowTrendChart.vue';
 
 const api = useApiClient();
-const { accounts, loadCatalog } = useLedgerData();
+const { accounts, accountSummary, loadCatalog } = useLedgerData();
 const { displayAmount } = usePrivacyMask();
 
 type PeriodMode = 'month' | 'year' | 'custom';
@@ -24,15 +25,22 @@ const startDate = ref(initialBounds.startDate);
 const endDate = ref(initialBounds.endDate);
 const selectedAccountId = ref('');
 
+const trendMetric = ref<TrendMetric>('expense');
 const trendRange = ref<TrendRange>('30d');
+const assetMonths = ref<number>(6);
 const breakdownType = ref<'expense' | 'income'>('expense');
 const heatmapYear = ref(activeYear.value);
-const assetMonths = ref<number>(6);
 
 const periodModeOptions = [
   { value: 'month', label: '本月', testId: 'analytics-mode-month' },
   { value: 'year', label: '本年', testId: 'analytics-mode-year' },
   { value: 'custom', label: '自定义', testId: 'analytics-mode-custom' },
+] as const;
+
+const trendMetricOptions = [
+  { value: 'expense', label: '支出' },
+  { value: 'income', label: '收入' },
+  { value: 'netWorth', label: '净资产' },
 ] as const;
 
 const breakdownTypeOptions = [
@@ -76,10 +84,10 @@ const accountFilterOptions = computed(() => [
 // 分区数据
 const annualHeatmap = ref<any>(null);
 const cashflowTrend = ref<any>(null);
+const netWorthTrend = ref<any>(null);
 const categoryBreakdown = ref<any>(null);
 const tagsAndTop = ref<any>(null);
 const cashflowSankey = ref<any>(null);
-const netWorthTrend = ref<any>(null);
 const assetAllocation = ref<any>(null);
 const budgetPace = ref<any>(null);
 
@@ -162,7 +170,7 @@ watch(periodMode, (mode) => {
   }
 });
 
-// 期间收支摘要（严格绑定顶部期间，不受走势图近一周/近一月切换干扰）
+// 期间收支摘要（严格绑定顶部期间，不受走势图范围切换干扰）
 const periodSummary = computed(() => {
   const totalExpense = cashflowSankey.value?.totalExpense ?? 0;
   const totalIncome = cashflowSankey.value?.totalIncome ?? 0;
@@ -180,24 +188,13 @@ const periodSummary = computed(() => {
   return { totalExpense, totalIncome, net, savingsRate, dailyAvgExpense };
 });
 
-// 资产摘要（来自净资产走势末期与期初对比）
-const assetSummary = computed(() => {
-  const series = (netWorthTrend.value?.series ?? []) as Array<{
-    totalAssets: number;
-    totalLiabilities: number;
-    netWorth: number;
-  }>;
-  if (series.length === 0) {
-    return { netWorth: 0, totalAssets: 0, totalLiabilities: 0, delta: null as number | null };
-  }
-  const latest = series[series.length - 1]!;
-  const first = series[0]!;
-  return {
-    netWorth: latest.netWorth,
-    totalAssets: latest.totalAssets,
-    totalLiabilities: latest.totalLiabilities,
-    delta: series.length > 1 ? latest.netWorth - first.netWorth : null,
-  };
+// 净资产期内变动摘要（当走势切换为「净资产」时展示）
+const netWorthDeltaSummary = computed(() => {
+  const series = (netWorthTrend.value?.series ?? []) as Array<{ netWorth: number }>;
+  if (series.length === 0) return null;
+  const latest = series[series.length - 1]!.netWorth;
+  const delta = series.length > 1 ? latest - series[0]!.netWorth : null;
+  return { latest, delta };
 });
 
 async function fetchTrendOnly() {
@@ -208,6 +205,12 @@ async function fetchTrendOnly() {
     startDate: q.startDate,
     endDate: q.endDate,
     accountId: accParam,
+  });
+}
+
+async function fetchNetWorthOnly() {
+  netWorthTrend.value = await api.get('/api/v1/analytics/net-worth-trend', {
+    months: assetMonths.value,
   });
 }
 
@@ -285,19 +288,8 @@ async function fetchPrimary() {
   }
 }
 
-async function fetchAssets() {
-  const [nw, aa] = await Promise.all([
-    api.get('/api/v1/analytics/net-worth-trend', { months: assetMonths.value }),
-    api.get('/api/v1/analytics/asset-allocation'),
-  ]);
-  netWorthTrend.value = nw;
-  assetAllocation.value = aa;
-}
-
-async function fetchNetWorthOnly() {
-  netWorthTrend.value = await api.get('/api/v1/analytics/net-worth-trend', {
-    months: assetMonths.value,
-  });
+async function fetchAssetAllocationOnly() {
+  assetAllocation.value = await api.get('/api/v1/analytics/asset-allocation');
 }
 
 watch([startDate, endDate, selectedAccountId], () => {
@@ -312,14 +304,20 @@ watch(trendRange, () => {
   void fetchTrendOnly();
 });
 
-watch(heatmapYear, () => {
-  void fetchHeatmapOnly();
+watch(trendMetric, (next) => {
+  if (next === 'netWorth' && !netWorthTrend.value) {
+    void fetchNetWorthOnly();
+  }
 });
 
 watch(assetMonths, () => {
-  if (assetsActivated.value) {
+  if (trendMetric.value === 'netWorth') {
     void fetchNetWorthOnly();
   }
+});
+
+watch(heatmapYear, () => {
+  void fetchHeatmapOnly();
 });
 
 onMounted(async () => {
@@ -331,7 +329,7 @@ onMounted(async () => {
       (entries) => {
         if (entries.some((e) => e.isIntersecting) && !assetsActivated.value) {
           assetsActivated.value = true;
-          void fetchAssets();
+          void fetchAssetAllocationOnly();
           assetsObs.disconnect();
         }
       },
@@ -344,7 +342,7 @@ onMounted(async () => {
     });
   } else {
     assetsActivated.value = true;
-    void fetchAssets();
+    void fetchAssetAllocationOnly();
   }
 });
 </script>
@@ -355,7 +353,7 @@ onMounted(async () => {
     <div class="flex items-center justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">统计与洞察</h1>
-        <p class="text-xs text-[var(--zest-fg-muted)] mt-0.5">一页纵览消费热力、收支走势、分类排行与资产变化</p>
+        <p class="text-xs text-[var(--zest-fg-muted)] mt-0.5">一页纵览消费热力、收支走势、分类排行与资产分布</p>
       </div>
       <NuxtLink
         to="/transactions?view=calendar"
@@ -502,11 +500,31 @@ onMounted(async () => {
       <ChartsAnnualHeatmapChart :data="annualHeatmap" />
     </UiCard>
 
-    <!-- 3. 收支结余走势（纯折线 + 最近一周/最近一月切换 + MM-DD 横轴） -->
+    <!-- 3. 走势图：下拉切换 支出（默认）/ 收入 / 净资产，单折线清晰聚焦 -->
     <UiCard glass class="space-y-3" data-testid="chart-02-trend">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-sm font-bold">收支结余走势</h2>
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-bold">收支与资产走势</h2>
+          <div class="w-24">
+            <UiSelect
+              v-model="trendMetric"
+              :options="trendMetricOptions"
+              aria-label="切换走势指标"
+              data-testid="trend-metric-select"
+            />
+          </div>
+        </div>
+
         <UiSegmentedControl
+          v-if="trendMetric === 'netWorth'"
+          v-model="assetMonthsModel"
+          :options="assetSpanOptions"
+          :full-width="false"
+          size="sm"
+          aria-label="净资产走势时间范围"
+        />
+        <UiSegmentedControl
+          v-else
           v-model="trendRange"
           :options="trendRangeOptions"
           :full-width="false"
@@ -514,7 +532,30 @@ onMounted(async () => {
           aria-label="收支走势范围切换"
         />
       </div>
-      <ChartsCashflowTrendChart :data="cashflowTrend" />
+
+      <div
+        v-if="trendMetric === 'netWorth' && netWorthDeltaSummary"
+        class="flex flex-wrap items-center gap-3 text-xs text-[var(--zest-fg-muted)] tabular-nums"
+      >
+        <span>
+          当前净资产
+          <strong class="text-[var(--zest-fg)]">{{ displayAmount(netWorthDeltaSummary.latest) }}</strong>
+        </span>
+        <span v-if="netWorthDeltaSummary.delta !== null">
+          期内变动
+          <strong
+            :class="netWorthDeltaSummary.delta >= 0 ? 'text-[var(--zest-income)]' : 'text-[var(--zest-expense)]'"
+          >
+            {{ displayAmount(netWorthDeltaSummary.delta, { signed: true }) }}
+          </strong>
+        </span>
+      </div>
+
+      <ChartsCashflowTrendChart
+        :metric="trendMetric"
+        :cashflow-data="cashflowTrend"
+        :net-worth-data="netWorthTrend"
+      />
     </UiCard>
 
     <!-- 4. 分类收支构成与可下钻排行 -->
@@ -554,57 +595,36 @@ onMounted(async () => {
       </UiCard>
     </section>
 
-    <!-- 7. 资产负债概览（纯折线走势 + 账户资产分布，独立时间轴，滚近视口懒加载） -->
+    <!-- 7. 资产负债概览（移除独立走势卡，保留实时资产汇总与账户分布） -->
     <section ref="assetsSectionRef" class="space-y-4 pt-2" data-testid="analytics-assets-section">
-      <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-        <div class="flex items-center gap-2">
-          <Landmark class="w-4 h-4 text-[var(--zest-primary)]" />
-          <div>
-            <h2 class="text-sm font-bold tracking-tight">资产负债概览</h2>
-            <p class="text-[11px] text-[var(--zest-fg-muted)]">全账本实时统计 · 独立于上方收支日期</p>
-          </div>
+      <div class="flex items-center gap-2 px-1">
+        <Landmark class="w-4 h-4 text-[var(--zest-primary)]" />
+        <div>
+          <h2 class="text-sm font-bold tracking-tight">资产负债概览</h2>
+          <p class="text-[11px] text-[var(--zest-fg-muted)]">全账本实时统计 · 独立于上方收支日期</p>
         </div>
-        <UiSegmentedControl
-          v-model="assetMonthsModel"
-          :options="assetSpanOptions"
-          :full-width="false"
-          size="sm"
-          aria-label="资产走势时间范围"
-        />
       </div>
 
       <div class="grid grid-cols-3 gap-2.5">
         <UiCard glass class="!p-3">
           <div class="text-[11px] text-[var(--zest-fg-muted)]">当前净资产</div>
           <div class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 truncate">
-            {{ displayAmount(assetSummary.netWorth) }}
-          </div>
-          <div
-            v-if="assetSummary.delta !== null"
-            class="text-[11px] tabular-nums mt-0.5"
-            :class="assetSummary.delta >= 0 ? 'text-[var(--zest-income)]' : 'text-[var(--zest-expense)]'"
-          >
-            期内 {{ displayAmount(assetSummary.delta, { signed: true }) }}
+            {{ displayAmount(accountSummary.netWorth) }}
           </div>
         </UiCard>
         <UiCard glass class="!p-3">
           <div class="text-[11px] text-[var(--zest-fg-muted)]">总资产</div>
           <div class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 truncate text-[var(--zest-income)]">
-            {{ displayAmount(assetSummary.totalAssets) }}
+            {{ displayAmount(accountSummary.totalAssets) }}
           </div>
         </UiCard>
         <UiCard glass class="!p-3">
           <div class="text-[11px] text-[var(--zest-fg-muted)]">总负债</div>
           <div class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 truncate text-[var(--zest-expense)]">
-            {{ displayAmount(assetSummary.totalLiabilities) }}
+            {{ displayAmount(accountSummary.totalLiabilities) }}
           </div>
         </UiCard>
       </div>
-
-      <UiCard glass class="space-y-3" data-testid="chart-04-networth">
-        <h3 class="text-sm font-bold">净资产与资产负债走势</h3>
-        <ChartsNetWorthTrendChart :data="netWorthTrend" />
-      </UiCard>
 
       <UiCard glass class="space-y-3" data-testid="chart-08-treemap">
         <h3 class="text-sm font-bold">账户资产分布</h3>
