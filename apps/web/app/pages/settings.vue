@@ -40,7 +40,7 @@ const STYLE_LABELS: Record<string, string> = {
 
 const COLOR_MODE_LABELS: Record<string, string> = {
   light: '浅色',
-  dark: '暗色',
+  dark: '深色',
   system: '跟随系统',
 };
 
@@ -92,7 +92,7 @@ const tabMeta = computed(() => {
       id: 'categories' as const,
       group: 'ledger',
       label: '分类管理',
-      desc: '收支一级与二级分类图标排序',
+      desc: '管理收支一级与二级分类',
       summary: `${activeCatCount} 项`,
       icon: FolderTree,
       iconBg: 'bg-amber-500/12 text-amber-600 dark:text-amber-300',
@@ -101,7 +101,7 @@ const tabMeta = computed(() => {
       id: 'tags' as const,
       group: 'ledger',
       label: '标签管理',
-      desc: '多维消费标签与回收站恢复',
+      desc: '管理账单标签与回收站',
       summary: `${activeTagCount} 个`,
       icon: Tag,
       iconBg: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-300',
@@ -109,8 +109,8 @@ const tabMeta = computed(() => {
     {
       id: 'templates' as const,
       group: 'ledger',
-      label: '交易模板',
-      desc: '高频消费一键预填模板',
+      label: '记账模板',
+      desc: '设置常用记账快捷模板',
       summary: `${tplCount} 个`,
       icon: Zap,
       iconBg: 'bg-sky-500/12 text-sky-600 dark:text-sky-300',
@@ -119,7 +119,7 @@ const tabMeta = computed(() => {
       id: 'security' as const,
       group: 'system',
       label: '安全与系统',
-      desc: '管理员密码修改与数据库健康状态',
+      desc: '管理员密码与服务运行状态',
       summary: healthInfo.value?.status === 'ok' ? '运行正常' : '',
       icon: KeyRound,
       iconBg: 'bg-rose-500/12 text-rose-600 dark:text-rose-300',
@@ -152,9 +152,17 @@ function goBackToMobileIndex() {
 
 const currentPassword = ref('');
 const newPassword = ref('');
+const passwordError = ref('');
+const changingPassword = ref(false);
+const logoutConfirmOpen = ref(false);
+const loggingOut = ref(false);
 const healthInfo = ref<{ status: string; db?: { journalMode: string; schemaVersion: string } } | null>(
   null,
 );
+
+watch([currentPassword, newPassword], () => {
+  if (passwordError.value) passwordError.value = '';
+});
 
 onMounted(async () => {
   updateViewport();
@@ -177,6 +185,16 @@ onMounted(async () => {
 });
 
 async function handleChangePassword() {
+  passwordError.value = '';
+  if (!currentPassword.value) {
+    passwordError.value = '请输入当前密码';
+    return;
+  }
+  if (newPassword.value.length < 12) {
+    passwordError.value = '新密码长度不能少于 12 位';
+    return;
+  }
+  changingPassword.value = true;
   try {
     await api.patch('/api/v1/auth/password', {
       currentPassword: currentPassword.value,
@@ -187,7 +205,22 @@ async function handleChangePassword() {
     newPassword.value = '';
     pushToast({ message: '密码已更新，其余设备已强制登出', variant: 'success' });
   } catch (err: unknown) {
-    pushToast({ message: err instanceof Error ? err.message : '修改密码失败', variant: 'error' });
+    const msg = err instanceof Error ? err.message : '修改密码失败';
+    passwordError.value = msg;
+    pushToast({ message: msg, variant: 'error' });
+  } finally {
+    changingPassword.value = false;
+  }
+}
+
+async function confirmLogout() {
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  try {
+    await logout();
+    logoutConfirmOpen.value = false;
+  } finally {
+    loggingOut.value = false;
   }
 }
 </script>
@@ -251,8 +284,8 @@ async function handleChangePassword() {
                   <CalendarClock class="w-4 h-4" />
                 </div>
                 <div class="min-w-0">
-                  <div class="text-sm font-semibold text-[var(--zest-fg)]">预算与周期记账</div>
-                  <div class="text-xs text-[var(--zest-fg-muted)] truncate">月度预算限额与定期自动入账</div>
+                  <div class="text-sm font-semibold text-[var(--zest-fg)]">预算与周期</div>
+                  <div class="text-xs text-[var(--zest-fg-muted)] truncate">月度预算与定期自动入账</div>
                 </div>
               </div>
               <ChevronRight class="w-4 h-4 text-[var(--zest-fg-muted)] shrink-0" />
@@ -327,7 +360,7 @@ async function handleChangePassword() {
           <button
             type="button"
             class="w-full min-h-[48px] zest-card !py-3 flex items-center justify-center gap-2 text-sm font-semibold text-rose-600 dark:text-rose-400 active:scale-[0.99] transition-transform cursor-pointer"
-            @click="logout"
+            @click="logoutConfirmOpen = true"
           >
             <LogOut class="w-4 h-4" />
             <span>退出登录</span>
@@ -354,26 +387,35 @@ async function handleChangePassword() {
         <SettingsCategoriesPanel v-else-if="activeTab === 'categories'" />
         <SettingsTagsPanel v-else-if="activeTab === 'tags'" />
         <SettingsTemplatesPanel v-else-if="activeTab === 'templates'" />
-        <UiCard v-else glass class="space-y-4">
-          <div class="flex items-center gap-2">
-            <KeyRound class="w-4 h-4 text-[var(--zest-primary)]" />
-            <h2 class="text-base font-bold">管理员密码与系统状态</h2>
-          </div>
-          <form class="space-y-2.5" @submit.prevent="handleChangePassword">
-            <UiInput v-model="currentPassword" type="password" placeholder="当前密码" />
-            <UiInput v-model="newPassword" type="password" placeholder="新密码（至少 12 位）" />
-            <UiButton type="submit" size="sm">修改密码并登出其他设备</UiButton>
-          </form>
-          <div
-            v-if="healthInfo"
-            class="pt-3 border-t border-[var(--zest-border)] text-xs text-[var(--zest-fg-muted)] flex items-center gap-2"
-          >
-            <ShieldCheck class="w-4 h-4 text-emerald-500 shrink-0" />
-            <span>
-              健康状态: {{ healthInfo.status }} · SQLite {{ healthInfo.db?.journalMode?.toUpperCase() }} · Schema v{{ healthInfo.db?.schemaVersion }}
-            </span>
-          </div>
-        </UiCard>
+        <div v-else class="space-y-4">
+          <UiCard glass class="space-y-4">
+            <div class="flex items-center gap-2">
+              <KeyRound class="w-4 h-4 text-[var(--zest-primary)]" />
+              <h2 class="text-base font-bold">管理员密码与系统状态</h2>
+            </div>
+            <form class="space-y-2.5" @submit.prevent="handleChangePassword">
+              <UiInput v-model="currentPassword" type="password" placeholder="当前密码" />
+              <UiInput v-model="newPassword" type="password" placeholder="新密码（至少 12 位）" />
+              <p v-if="passwordError" data-testid="settings-password-error" class="text-xs text-rose-600 dark:text-rose-400">
+                {{ passwordError }}
+              </p>
+              <UiButton type="submit" size="sm" :disabled="changingPassword">
+                {{ changingPassword ? '提交中...' : '修改密码并登出其他设备' }}
+              </UiButton>
+            </form>
+            <div
+              v-if="healthInfo"
+              class="pt-3 border-t border-[var(--zest-border)] text-xs text-[var(--zest-fg-muted)] flex items-center gap-2"
+            >
+              <ShieldCheck class="w-4 h-4 text-emerald-500 shrink-0" />
+              <span>
+                {{ healthInfo.status === 'ok' ? '数据服务运行正常' : '数据服务状态异常' }}
+              </span>
+            </div>
+          </UiCard>
+
+          <SettingsAboutCard />
+        </div>
       </div>
     </template>
 
@@ -381,10 +423,10 @@ async function handleChangePassword() {
     <template v-else>
       <div class="flex items-center justify-between gap-3">
         <div>
-          <h1 class="text-2xl font-bold tracking-tight">偏好设置</h1>
+          <h1 class="text-2xl font-bold tracking-tight">设置</h1>
           <p class="text-xs text-[var(--zest-fg-muted)] mt-0.5">定制视觉风格、管理分类标签与账户安全</p>
         </div>
-        <UiButton variant="secondary" size="sm" @click="logout">
+        <UiButton variant="secondary" size="sm" @click="logoutConfirmOpen = true">
           <LogOut class="w-4 h-4" />
           <span>退出登录</span>
         </UiButton>
@@ -427,7 +469,7 @@ async function handleChangePassword() {
           >
             <span class="flex items-center gap-2">
               <CalendarClock class="w-4 h-4 text-[var(--zest-primary)]" />
-              <span>预算与周期记账</span>
+              <span>预算与周期</span>
             </span>
             <ChevronRight class="w-3.5 h-3.5 text-[var(--zest-fg-muted)]" />
           </NuxtLink>
@@ -439,29 +481,61 @@ async function handleChangePassword() {
           <SettingsTagsPanel v-else-if="activeTab === 'tags'" />
           <SettingsTemplatesPanel v-else-if="activeTab === 'templates'" />
 
-          <UiCard v-else glass class="space-y-4 max-w-xl">
-            <div class="flex items-center gap-2">
-              <KeyRound class="w-4 h-4 text-[var(--zest-primary)]" />
-              <h2 class="text-base font-bold">管理员密码与系统状态</h2>
-            </div>
-            <form class="space-y-2.5" @submit.prevent="handleChangePassword">
-              <UiInput v-model="currentPassword" type="password" placeholder="当前密码" />
-              <UiInput v-model="newPassword" type="password" placeholder="新密码（至少 12 位）" />
-              <UiButton type="submit" size="sm">修改密码并登出其他设备</UiButton>
-            </form>
+          <div v-else class="space-y-4 max-w-2xl">
+            <UiCard glass class="space-y-4">
+              <div class="flex items-center gap-2">
+                <KeyRound class="w-4 h-4 text-[var(--zest-primary)]" />
+                <h2 class="text-base font-bold">管理员密码与系统状态</h2>
+              </div>
+              <form class="space-y-2.5" @submit.prevent="handleChangePassword">
+                <UiInput v-model="currentPassword" type="password" placeholder="当前密码" />
+                <UiInput v-model="newPassword" type="password" placeholder="新密码（至少 12 位）" />
+                <p v-if="passwordError" data-testid="settings-password-error" class="text-xs text-rose-600 dark:text-rose-400">
+                  {{ passwordError }}
+                </p>
+                <UiButton type="submit" size="sm" :disabled="changingPassword">
+                  {{ changingPassword ? '提交中...' : '修改密码并登出其他设备' }}
+                </UiButton>
+              </form>
 
-            <div
-              v-if="healthInfo"
-              class="pt-3 border-t border-[var(--zest-border)] text-xs text-[var(--zest-fg-muted)] flex items-center gap-2"
-            >
-              <ShieldCheck class="w-4 h-4 text-emerald-500" />
-              <span>
-                健康状态: {{ healthInfo.status }} · SQLite {{ healthInfo.db?.journalMode?.toUpperCase() }} · Schema v{{ healthInfo.db?.schemaVersion }}
-              </span>
-            </div>
-          </UiCard>
+              <div
+                v-if="healthInfo"
+                class="pt-3 border-t border-[var(--zest-border)] text-xs text-[var(--zest-fg-muted)] flex items-center gap-2"
+              >
+                <ShieldCheck class="w-4 h-4 text-emerald-500" />
+                <span>
+                  {{ healthInfo.status === 'ok' ? '数据服务运行正常' : '数据服务状态异常' }}
+                </span>
+              </div>
+            </UiCard>
+
+            <SettingsAboutCard />
+          </div>
         </div>
       </div>
     </template>
+
+    <!-- 退出登录确认弹窗 -->
+    <UiDialog
+      v-model:open="logoutConfirmOpen"
+      title="退出登录"
+      description="确定退出当前登录？退出后需要重新输入管理员密码。"
+      max-width-class="max-w-sm"
+    >
+      <div class="flex justify-end gap-2 pt-1">
+        <UiButton variant="secondary" size="sm" :disabled="loggingOut" @click="logoutConfirmOpen = false">
+          取消
+        </UiButton>
+        <UiButton
+          variant="danger"
+          size="sm"
+          :disabled="loggingOut"
+          data-testid="settings-confirm-logout"
+          @click="confirmLogout"
+        >
+          {{ loggingOut ? '退出中...' : '确认退出' }}
+        </UiButton>
+      </div>
+    </UiDialog>
   </div>
 </template>

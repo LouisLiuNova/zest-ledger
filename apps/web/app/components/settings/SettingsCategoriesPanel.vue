@@ -216,7 +216,7 @@ async function handleSeedDefaults() {
     const res = await api.post<{ addedCount: number }>('/api/v1/categories/seed-defaults', {});
     await loadCategories(true);
     pushToast({
-      message: res.addedCount > 0 ? `已补全 ${res.addedCount} 个官方预设分类` : '官方预设分类已全部齐全',
+      message: res.addedCount > 0 ? `已补全 ${res.addedCount} 个默认分类` : '当前已包含全部默认分类，无需补全',
       variant: 'success',
     });
   } catch (err: unknown) {
@@ -248,7 +248,7 @@ async function handleSeedDefaults() {
       <div class="flex flex-wrap items-center gap-2">
         <UiButton variant="secondary" size="sm" :disabled="seedingDefaults" @click="handleSeedDefaults">
           <Sparkles class="w-3.5 h-3.5" />
-          <span>补全官方预设</span>
+          <span>{{ seedingDefaults ? '补全中...' : '补全官方预设' }}</span>
         </UiButton>
         <UiButton size="sm" @click="openCreateModal('')">
           <Plus class="w-4 h-4" />
@@ -316,7 +316,7 @@ async function handleSeedDefaults() {
               <button
                 type="button"
                 class="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)] cursor-pointer"
-                aria-label="编辑大类"
+                aria-label="编辑一级分类"
                 @click="openEditModal(parent)"
               >
                 <Pencil class="w-3.5 h-3.5" />
@@ -337,7 +337,7 @@ async function handleSeedDefaults() {
             <div class="min-w-0">
               <div class="font-bold text-base truncate">{{ activeParent.name }}</div>
               <div class="text-xs text-[var(--zest-fg-muted)]">
-                {{ getChildCategories(activeParent.id).length }} 个二级子类
+                {{ getChildCategories(activeParent.id).length }} 个二级分类
               </div>
             </div>
           </div>
@@ -345,7 +345,7 @@ async function handleSeedDefaults() {
           <div class="flex flex-wrap items-center gap-1.5">
             <UiButton variant="ghost" size="sm" @click="openEditModal(activeParent)">
               <Pencil class="w-3.5 h-3.5" />
-              <span>编辑大类</span>
+              <span>编辑分类</span>
             </UiButton>
             <UiButton variant="ghost" size="sm" @click="requestArchiveToggle(activeParent)">
               <RotateCcw v-if="activeParent.isArchived" class="w-3.5 h-3.5" />
@@ -368,7 +368,7 @@ async function handleSeedDefaults() {
           <span class="text-xs font-semibold text-[var(--zest-fg-muted)]">二级分类</span>
           <UiButton size="sm" variant="secondary" @click="openCreateModal(activeParent.id)">
             <Plus class="w-3.5 h-3.5" />
-            <span>添加子类</span>
+            <span>添加二级分类</span>
           </UiButton>
         </div>
 
@@ -376,7 +376,7 @@ async function handleSeedDefaults() {
           v-if="getChildCategories(activeParent.id).length === 0"
           class="py-8 text-center text-xs text-[var(--zest-fg-muted)] rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)]/50"
         >
-          该大类下暂无二级分类，可点击右上角「添加子类」
+          该一级分类下暂无二级分类
         </div>
 
         <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -400,7 +400,7 @@ async function handleSeedDefaults() {
               <button
                 type="button"
                 class="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-[var(--zest-surface)] text-[var(--zest-fg-muted)] cursor-pointer"
-                aria-label="编辑子类"
+                aria-label="编辑二级分类"
                 @click="openEditModal(child)"
               >
                 <Pencil class="w-3.5 h-3.5" />
@@ -408,7 +408,7 @@ async function handleSeedDefaults() {
               <button
                 type="button"
                 class="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-[var(--zest-surface)] text-[var(--zest-fg-muted)] cursor-pointer"
-                :aria-label="child.isArchived ? '恢复子类' : '归档子类'"
+                :aria-label="child.isArchived ? '恢复二级分类' : '归档二级分类'"
                 @click="requestArchiveToggle(child)"
               >
                 <RotateCcw v-if="child.isArchived" class="w-3.5 h-3.5" />
@@ -417,7 +417,7 @@ async function handleSeedDefaults() {
               <button
                 type="button"
                 class="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-rose-500/15 text-[var(--zest-fg-muted)] hover:text-rose-500 cursor-pointer"
-                aria-label="删除子类"
+                aria-label="删除二级分类"
                 @click="requestDeleteCategory(child)"
               >
                 <Trash2 class="w-3.5 h-3.5" />
@@ -431,7 +431,7 @@ async function handleSeedDefaults() {
     <!-- 新建/编辑分类弹窗 -->
     <UiDialog
       v-model:open="modalOpen"
-      :title="editingCat ? `编辑分类 · ${editingCat.name}` : '新建分类'"
+      :title="editingCat ? `编辑分类 · ${editingCat.name}` : catForm.parentId ? '新建二级分类' : '新建一级分类'"
       max-width-class="max-w-lg"
     >
       <form class="space-y-4" @submit.prevent="saveCategory">

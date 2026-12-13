@@ -14,10 +14,10 @@ export const ICON_PACK_OPTIONS: ReadonlyArray<{
   styleTag: string;
   samples: string[];
 }> = [
-  { id: 'lucide', name: 'Lucide 极简线性', styleTag: '线性', samples: ['utensils', 'coffee', 'car', 'home'] },
-  { id: 'solar', name: 'Solar 现代双色', styleTag: '双色', samples: ['utensils', 'coffee', 'car', 'home'] },
-  { id: 'fluent-emoji-flat', name: 'Fluent 彩绘扁平', styleTag: '彩绘', samples: ['utensils', 'coffee', 'car', 'home'] },
-  { id: 'mingcute', name: 'MingCute 圆润填充', styleTag: '填充', samples: ['utensils', 'coffee', 'car', 'home'] },
+  { id: 'lucide', name: '极简线性', styleTag: '线性', samples: ['utensils', 'coffee', 'car', 'home'] },
+  { id: 'solar', name: '现代双色', styleTag: '双色', samples: ['utensils', 'coffee', 'car', 'home'] },
+  { id: 'fluent-emoji-flat', name: '彩绘扁平', styleTag: '彩绘', samples: ['utensils', 'coffee', 'car', 'home'] },
+  { id: 'mingcute', name: '圆润填充', styleTag: '填充', samples: ['utensils', 'coffee', 'car', 'home'] },
 ];
 
 export const ICON_CATALOG: readonly IconCatalogItem[] = [

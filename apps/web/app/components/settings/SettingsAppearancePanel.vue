@@ -109,7 +109,7 @@ const expenseSchemeModel = computed({
               {{ currentStyleName }} · 专属配色方案
             </span>
           </div>
-          <span class="text-xs text-[var(--zest-fg-subtle)]">含 2 套 Lofi / 蒸汽波 / 迷幻配色，支持亮暗双模式</span>
+          <span class="text-xs text-[var(--zest-fg-subtle)]">含多套特色配色，均支持浅色与深色模式</span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -172,12 +172,12 @@ const expenseSchemeModel = computed({
         </div>
 
         <div class="space-y-2">
-          <div class="text-xs font-semibold text-[var(--zest-fg-muted)]">收支语义习惯</div>
+          <div class="text-xs font-semibold text-[var(--zest-fg-muted)]">金额颜色习惯</div>
           <UiSegmentedControl
             v-model="expenseSchemeModel"
             :options="expenseSchemeOptions"
             size="md"
-            aria-label="收支语义习惯"
+            aria-label="金额颜色习惯"
           />
         </div>
       </div>
@@ -187,7 +187,7 @@ const expenseSchemeModel = computed({
     <UiCard glass class="space-y-4">
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-base font-bold">分类图标风格</h2>
-        <span class="text-xs text-[var(--zest-fg-muted)]">全站一/二级分类同步生效</span>
+        <span class="text-xs text-[var(--zest-fg-muted)]">一、二级分类同步生效</span>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -229,7 +229,7 @@ const expenseSchemeModel = computed({
           <LayoutGrid class="w-4 h-4 text-[var(--zest-primary)]" />
           <h2 class="text-base font-bold">首页总览布局</h2>
         </div>
-        <span class="text-xs text-[var(--zest-fg-muted)]">Web 与 Mobile PWA 同步适配</span>
+        <span class="text-xs text-[var(--zest-fg-muted)]">桌面端与移动端同步生效</span>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

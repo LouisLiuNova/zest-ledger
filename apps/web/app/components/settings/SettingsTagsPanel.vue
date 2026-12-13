@@ -152,10 +152,9 @@ async function restoreTag(tag: TagItem) {
   <div class="space-y-4">
     <UiCard glass class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 text-xs font-medium text-[var(--zest-fg-muted)]">
           <Tag class="w-4 h-4 text-[var(--zest-primary)]" />
-          <h2 class="text-base font-bold">账单标签管理</h2>
-          <span class="text-xs text-[var(--zest-fg-muted)] tabular-nums">({{ activeTags.length }})</span>
+          <span class="tabular-nums">共 {{ activeTags.length }} 个标签</span>
         </div>
         <UiButton size="sm" data-testid="tag-create-btn" @click="openCreateModal">
           <Plus class="w-4 h-4" />
@@ -164,7 +163,7 @@ async function restoreTag(tag: TagItem) {
       </div>
 
       <div v-if="activeTags.length === 0" class="py-10 text-center text-xs text-[var(--zest-fg-muted)]">
-        暂无标签，点击右上角「新建标签」创建
+        暂无标签
       </div>
 
       <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -313,7 +312,7 @@ async function restoreTag(tag: TagItem) {
             </span>
           </template>
           <template v-else>
-            彻底清空后，「<strong class="text-[var(--zest-fg)]"># {{ deletingTag.name }}</strong>」及其全部历史绑定关系将被永久物理移除，无法再恢复。
+            彻底清空后，标签「<strong class="text-[var(--zest-fg)]"># {{ deletingTag.name }}</strong>」将被永久删除，且所有历史账单中的该标签标记也会一并清除，无法恢复。
           </template>
         </p>
 

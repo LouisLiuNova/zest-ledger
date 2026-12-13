@@ -40,10 +40,10 @@ export const HOME_LAYOUT_OPTIONS: ReadonlyArray<{
   name: string;
   desc: string;
 }> = [
-  { id: 'bento', name: '四维 Bento 驾驶舱', desc: '四维等宽可点卡片 + 预算主力 + 最近流水' },
-  { id: 'command', name: '精简指挥中心', desc: '资产状态条 + 进度四维卡 + 高密度明细' },
-  { id: 'split', name: '左右主从分栏', desc: '左常驻四维导览 + 右实时详情主面板' },
-  { id: 'zen', name: '禅意留白日报', desc: '舒适单列留白 + 自然语言预算聚焦' },
+  { id: 'bento', name: '四维总览卡片', desc: '四维等宽可点卡片 + 预算进度 + 近期流水' },
+  { id: 'command', name: '精简指挥中心', desc: '资产状态条 + 进度四维卡 + 紧凑明细' },
+  { id: 'split', name: '左右主从分栏', desc: '左侧四维导览 + 右侧实时详情面板' },
+  { id: 'zen', name: '禅意留白日报', desc: '舒适单列留白 + 简洁预算聚焦' },
 ];
 
 export const THEME_OPTIONS: ReadonlyArray<{
@@ -55,25 +55,25 @@ export const THEME_OPTIONS: ReadonlyArray<{
   {
     id: 'bento',
     name: 'Bento 活力',
-    subtitle: '暖白圆角网格 · 柔和浮影纸感',
+    subtitle: '暖白圆角卡片 · 柔和纸感阴影',
     previewColors: ['#FAF7F2', '#FF6B4A', '#10B981'],
   },
   {
     id: 'candy',
     name: '潮玩糖果',
-    subtitle: '2px 深墨描边 · 3D 实体按键回弹',
+    subtitle: '粗描边立体按钮 · 轻快回弹质感',
     previewColors: ['#FFF9E6', '#FF4D4F', '#2563EB'],
   },
   {
     id: 'glass',
     name: '果味通透',
-    subtitle: '扁平 Liquid Glass · 高透折射玻璃',
+    subtitle: '通透玻璃质感 · 柔和光影层次',
     previewColors: ['#F7F6FC', '#6D4CC9', '#2585B8'],
   },
   {
     id: 'precision',
     name: '高效精密',
-    subtitle: '锐利 1px 网格 · 零渐变高密度终端',
+    subtitle: '细腻网格排版 · 紧凑高密度视图',
     previewColors: ['#F8FAFC', '#4F46E5', '#0EA5E9'],
   },
 ];
