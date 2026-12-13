@@ -124,7 +124,7 @@ export async function authenticateAndCreateSession(
     throw new AppError(
       503,
       ERROR_CODES.ADMIN_NOT_INITIALIZED,
-      '尚未初始化管理员口令，请先在服务端执行 bun run cli init-admin',
+      '尚未完成管理员初始化，请先在部署终端执行 bun run cli init-admin',
     );
   }
 
@@ -138,12 +138,12 @@ export async function authenticateAndCreateSession(
   if (!admin) {
     // 恒定时间假校验，防止用户枚举时序差
     await hashPassword('dummy-timing-guard-password');
-    throw unauthorized('管理员口令错误');
+    throw unauthorized('管理员密码错误');
   }
 
   const valid = await verifyPassword(params.password, admin.passwordHash);
   if (!valid) {
-    throw unauthorized('管理员口令错误');
+    throw unauthorized('管理员密码错误');
   }
 
   const now = Date.now();

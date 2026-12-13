@@ -231,7 +231,7 @@ describe('Single-admin authentication & security guards', () => {
     dbCtx.close();
   });
 
-  test('supports password-only single-user login, returns 管理员口令错误 on mismatch, and 503 when uninitialized', async () => {
+  test('supports password-only single-user login, returns 管理员密码错误 on mismatch, and 503 when uninitialized', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zest-auth-uninit-'));
     tmpDirs.push(dir);
     const dbPath = path.join(dir, 'zest.sqlite3');
@@ -273,7 +273,7 @@ describe('Single-admin authentication & security guards', () => {
     });
     expect(badPwdRes.status).toBe(401);
     const badPwdJson = (await badPwdRes.json()) as { error: { message: string } };
-    expect(badPwdJson.error.message).toBe('管理员口令错误');
+    expect(badPwdJson.error.message).toBe('管理员密码错误');
 
     const okRes = await app.request('/api/v1/auth/login', {
       method: 'POST',

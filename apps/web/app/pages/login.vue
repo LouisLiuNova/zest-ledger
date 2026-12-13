@@ -16,7 +16,7 @@ const redirectTarget = computed(() => {
 });
 
 async function handleLogin() {
-  if (!password.value || loading.value) return;
+  if (!authState.value.initialized || !password.value || loading.value) return;
   loading.value = true;
   errorMessage.value = null;
   try {
@@ -24,7 +24,7 @@ async function handleLogin() {
     await navigateTo(redirectTarget.value);
   } catch (err: unknown) {
     errorMessage.value =
-      err instanceof Error && err.message ? err.message : '登录失败，请检查管理员口令';
+      err instanceof Error && err.message ? err.message : '登录失败，请检查管理员密码';
   } finally {
     loading.value = false;
   }
@@ -43,7 +43,7 @@ async function handleLogin() {
           <h1 class="text-xl font-semibold tracking-tight leading-tight">Zest 轻柚</h1>
         </div>
         <p class="text-sm" style="color: var(--zest-fg-muted);">
-          请输入私有管理员口令以继续访问
+          请输入管理员密码以继续访问
         </p>
       </div>
 
@@ -53,20 +53,20 @@ async function handleLogin() {
         data-testid="login-uninitialized"
         class="rounded-xl border px-3.5 py-2.5 text-xs space-y-1 text-amber-800 dark:text-amber-300 bg-amber-500/10 border-amber-500/30"
       >
-        <div class="font-medium">尚未初始化管理员口令</div>
+        <div class="font-medium">尚未完成管理员初始化</div>
         <p class="leading-relaxed">
-          请在服务端执行
+          请先在部署终端执行
           <code class="px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10 font-mono text-[11px]">
             bun run cli init-admin
           </code>
-          后再登录。
+          设置管理员密码，完成后刷新本页登录。
         </p>
       </div>
 
       <form class="space-y-4" @submit.prevent="handleLogin">
         <div class="space-y-1.5">
           <label for="admin-password" class="block text-sm font-medium">
-            管理员口令
+            管理员密码
           </label>
           <input
             id="admin-password"
@@ -75,8 +75,9 @@ async function handleLogin() {
             type="password"
             autocomplete="current-password"
             required
-            placeholder="请输入管理员口令"
-            class="w-full h-11 px-3.5 rounded-xl border text-sm transition-colors outline-none placeholder:text-[var(--zest-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zest-primary)]"
+            :disabled="!authState.initialized || loading"
+            placeholder="请输入管理员密码"
+            class="w-full h-11 px-3.5 rounded-xl border text-sm transition-colors outline-none placeholder:text-[var(--zest-fg-muted)] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zest-primary)]"
             style="background-color: var(--zest-bg); border-color: var(--zest-border); color: var(--zest-fg);"
           />
         </div>
@@ -93,7 +94,7 @@ async function handleLogin() {
         <button
           type="submit"
           data-testid="login-submit"
-          :disabled="loading || !password"
+          :disabled="!authState.initialized || loading || !password"
           class="w-full min-h-11 px-4 rounded-xl text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zest-primary)] zest-login-primary-btn"
         >
           {{ loading ? '验证中...' : '登录' }}
