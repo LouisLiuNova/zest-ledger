@@ -323,20 +323,23 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-4">
-    <!-- 顶部栏：桌面端保留 H1 与记一笔；移动端精简为紧凑单行摘要 + 视图切换 -->
-    <div class="flex flex-wrap items-center justify-between gap-2.5">
+    <!-- 顶部栏：桌面端保留 H1 与记一笔；移动端精简为紧凑摘要 + 视图切换同行 -->
+    <div class="flex items-center justify-between gap-2.5">
       <div class="min-w-0">
         <h1 class="hidden md:block text-2xl font-bold tracking-tight">收支流水</h1>
-        <p class="text-xs text-[var(--zest-fg-muted)] md:mt-0.5 tabular-nums truncate">
+        <p class="text-xs text-[var(--zest-fg-muted)] md:mt-0.5 tabular-nums leading-snug">
           <template v-if="!hasLoadedOnce && loading">正在加载流水...</template>
           <template v-else>
-            共 {{ total }} 笔 · 支 {{ displayAmount(summary.totalExpense) }} · 收
-            {{ displayAmount(summary.totalIncome) }}
+            <span class="whitespace-nowrap">共 {{ total }} 笔</span>
+            <span class="mx-1">·</span>
+            <span class="whitespace-nowrap">支 {{ displayAmount(summary.totalExpense) }}</span>
+            <span class="mx-1">·</span>
+            <span class="whitespace-nowrap">收 {{ displayAmount(summary.totalIncome) }}</span>
           </template>
         </p>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0 ml-auto md:ml-0">
+      <div class="flex items-center gap-2 shrink-0">
         <div class="flex p-1 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)]">
           <button
             type="button"
@@ -358,10 +361,12 @@ onMounted(async () => {
           </button>
         </div>
 
-        <UiButton size="sm" class="hidden md:inline-flex" @click="openQuickAdd()">
-          <Plus class="w-4 h-4" />
-          <span>记一笔</span>
-        </UiButton>
+        <div class="hidden md:block">
+          <UiButton size="sm" @click="openQuickAdd()">
+            <Plus class="w-4 h-4" />
+            <span>记一笔</span>
+          </UiButton>
+        </div>
       </div>
     </div>
 
