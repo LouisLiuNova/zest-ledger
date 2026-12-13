@@ -155,7 +155,7 @@ function handleSliceClick(params: unknown) {
           <span>返回上级</span>
         </button>
         <span class="text-xs font-medium text-[var(--zest-fg-muted)]">
-          {{ selectedParent ? `${selectedParent.name} · 二级明细` : '一级分类占比（点击下钻）' }}
+          {{ selectedParent ? `${selectedParent.name} · 二级明细` : '一级分类占比（点击查看二级明细）' }}
         </span>
       </div>
       <div class="flex items-center gap-2.5">

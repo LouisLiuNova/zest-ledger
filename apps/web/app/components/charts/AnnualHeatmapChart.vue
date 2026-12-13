@@ -127,7 +127,7 @@ function formatHeatmapTooltip(item: { date: Date; count?: number }) {
           有支出 <strong class="text-[var(--zest-fg)] tabular-nums">{{ data.activeDays }}</strong> 天
         </span>
         <span>
-          零消费 <strong class="text-emerald-600 dark:text-emerald-400 tabular-nums">{{ data.zeroExpenseDays }}</strong> 天
+          无支出记录 <strong class="text-emerald-600 dark:text-emerald-400 tabular-nums">{{ data.zeroExpenseDays }}</strong> 天
         </span>
       </div>
 

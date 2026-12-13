@@ -131,7 +131,7 @@ const option = computed<EChartsCoreOption | null>(() => {
 
 <template>
   <div class="space-y-3">
-    <ChartsEChartCanvas :option="option" height-class="h-56 sm:h-60" empty-text="暂无正资产分布数据" />
+    <ChartsEChartCanvas :option="option" height-class="h-56 sm:h-60" empty-text="暂无资产余额数据" />
 
     <!-- 分组汇总胶囊 -->
     <div v-if="data && data.tree.length > 0" class="flex flex-wrap gap-2 pt-1">

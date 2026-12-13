@@ -80,6 +80,9 @@ interface RecurringExecution {
 const recurringRulesList = ref<RecurringRule[]>([]);
 const pendingExecutions = ref<RecurringExecution[]>([]);
 const ruleModalOpen = ref(false);
+const ruleFormError = ref('');
+const deleteRuleTarget = ref<RecurringRule | null>(null);
+const deletingRule = ref(false);
 const ruleForm = reactive({
   name: '',
   type: 'expense' as 'expense' | 'income' | 'transfer',
@@ -185,12 +188,44 @@ async function saveBudgets() {
   }
 }
 
+const activeAccountsList = computed(() => accounts.value.filter((a) => !a.isArchived));
+
+const transferTargetAccounts = computed(() =>
+  activeAccountsList.value.filter((a) => a.id !== ruleForm.accountId),
+);
+
+const willPostImmediatelyToday = computed(
+  () => ruleForm.startDate === getTodayBizDate() && ruleForm.executionMode === 'auto',
+);
+
+watch(
+  () => [ruleForm.type, ruleForm.accountId] as const,
+  ([nextType, nextAccountId]) => {
+    if (nextType === 'transfer' && (!ruleForm.targetAccountId || ruleForm.targetAccountId === nextAccountId)) {
+      ruleForm.targetAccountId =
+        activeAccountsList.value.find((a) => a.id !== nextAccountId)?.id ?? '';
+    }
+    if (ruleFormError.value) ruleFormError.value = '';
+  },
+);
+
+watch(
+  () => [ruleForm.name, ruleForm.amountYuan] as const,
+  () => {
+    if (ruleFormError.value) ruleFormError.value = '';
+  },
+);
+
 function openCreateRule() {
+  ruleFormError.value = '';
   ruleForm.name = '';
   ruleForm.type = 'expense';
   ruleForm.amountYuan = '';
-  ruleForm.accountId = accounts.value[0]?.id ?? '';
-  ruleForm.targetAccountId = accounts.value[1]?.id ?? '';
+  const firstAcc = activeAccountsList.value[0]?.id ?? accounts.value[0]?.id ?? '';
+  const secondAcc =
+    activeAccountsList.value.find((a) => a.id !== firstAcc)?.id ?? accounts.value[1]?.id ?? '';
+  ruleForm.accountId = firstAcc;
+  ruleForm.targetAccountId = secondAcc;
   ruleForm.categoryId = topExpenseCategories.value[0]?.id ?? '';
   ruleForm.frequency = 'monthly';
   ruleForm.executionMode = 'auto';
@@ -200,11 +235,39 @@ function openCreateRule() {
 }
 
 async function saveRecurringRule() {
+  ruleFormError.value = '';
+  const name = ruleForm.name.trim();
+  if (!name) {
+    ruleFormError.value = '请输入规则名称';
+    return;
+  }
+
+  let amountFen = 0;
+  try {
+    amountFen = evaluateExpressionToFen(ruleForm.amountYuan);
+  } catch {
+    ruleFormError.value = '请输入大于 0 的有效金额';
+    return;
+  }
+
+  if (!ruleForm.accountId) {
+    ruleFormError.value = '请选择账户';
+    return;
+  }
+
+  if (
+    ruleForm.type === 'transfer' &&
+    (!ruleForm.targetAccountId || ruleForm.targetAccountId === ruleForm.accountId)
+  ) {
+    ruleFormError.value = '请选择不同的转入账户';
+    return;
+  }
+
   try {
     await api.post('/api/v1/recurring-rules', {
-      name: ruleForm.name.trim(),
+      name,
       type: ruleForm.type,
-      amount: evaluateExpressionToFen(ruleForm.amountYuan),
+      amount: amountFen,
       accountId: ruleForm.accountId,
       targetAccountId: ruleForm.type === 'transfer' ? ruleForm.targetAccountId : null,
       categoryId: ruleForm.type === 'transfer' ? null : ruleForm.categoryId,
@@ -217,7 +280,9 @@ async function saveRecurringRule() {
     await Promise.all([loadRecurring(), loadAccounts()]);
     pushToast({ message: '周期规则已创建', variant: 'success' });
   } catch (err: unknown) {
-    pushToast({ message: err instanceof Error ? err.message : '创建规则失败', variant: 'error' });
+    const msg = err instanceof Error ? err.message : '创建规则失败';
+    ruleFormError.value = msg;
+    pushToast({ message: msg, variant: 'error' });
   }
 }
 
@@ -226,10 +291,23 @@ async function toggleRuleEnabled(rule: RecurringRule) {
   await loadRecurring();
 }
 
-async function deleteRule(id: string) {
-  await api.del(`/api/v1/recurring-rules/${id}`);
-  await loadRecurring();
-  pushToast({ message: '周期规则已删除' });
+function requestDeleteRule(rule: RecurringRule) {
+  deleteRuleTarget.value = rule;
+}
+
+async function confirmDeleteRule() {
+  if (!deleteRuleTarget.value || deletingRule.value) return;
+  deletingRule.value = true;
+  try {
+    await api.del(`/api/v1/recurring-rules/${deleteRuleTarget.value.id}`);
+    deleteRuleTarget.value = null;
+    await loadRecurring();
+    pushToast({ message: '周期规则已删除' });
+  } catch (err: unknown) {
+    pushToast({ message: err instanceof Error ? err.message : '删除失败', variant: 'error' });
+  } finally {
+    deletingRule.value = false;
+  }
 }
 
 function openConfirmModal(exec: RecurringExecution) {
@@ -300,29 +378,34 @@ onMounted(async () => {
     <div v-if="activeTab === 'budgets'" class="space-y-4">
       <UiCard glass class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <UiMonthPicker v-model="selectedMonth" aria-label="选择预算月份" />
             <span
               v-if="budgetData.hasMonthOverride"
               class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--zest-primary-soft)] text-[var(--zest-primary)] font-medium"
+              title="已单独设置的月份不受每月默认预算变更影响"
             >
-              本月独立覆写
+              已单独设置本月预算
             </span>
           </div>
 
           <div class="flex items-center gap-2 text-xs">
-            <span class="shrink-0">保存为：</span>
-            <div class="w-40">
+            <span class="shrink-0">保存范围：</span>
+            <div class="w-44">
               <UiSelect
                 v-model="budgetScope"
+                aria-label="选择预算保存范围"
                 :options="[
-                  { value: 'month', label: `${selectedMonth} 本月预算` },
-                  { value: 'default', label: '全局默认月度预算' },
+                  { value: 'month', label: `仅本月（${selectedMonth}）` },
+                  { value: 'default', label: '设为每月默认预算' },
                 ]"
               />
             </div>
           </div>
         </div>
+        <p v-if="budgetData.hasMonthOverride" class="text-[11px] text-[var(--zest-fg-muted)]">
+          已单独设置的月份不受每月默认预算变更影响
+        </p>
 
         <!-- 总预算进度条 -->
         <div class="p-4 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)] space-y-2.5">
@@ -476,7 +559,7 @@ onMounted(async () => {
             </div>
             <div class="flex items-center gap-2">
               <UiSwitch :model-value="rule.isEnabled" @update:model-value="toggleRuleEnabled(rule)" />
-              <UiButton variant="ghost" size="sm" @click="deleteRule(rule.id)">
+              <UiButton variant="ghost" size="sm" aria-label="删除周期规则" @click="requestDeleteRule(rule)">
                 <Trash2 class="w-4 h-4" />
               </UiButton>
             </div>
@@ -488,69 +571,139 @@ onMounted(async () => {
     <!-- 新建周期规则弹窗 -->
     <UiDialog v-model:open="ruleModalOpen" title="新建周期记账规则">
       <form class="space-y-3" @submit.prevent="saveRecurringRule">
-        <UiInput v-model="ruleForm.name" placeholder="规则名称（如：房租、Apple Music）" />
-        <div class="grid grid-cols-2 gap-2.5">
-          <UiSelect
-            v-model="ruleForm.type"
-            size="md"
-            :options="[
-              { value: 'expense', label: '支出' },
-              { value: 'income', label: '收入' },
-              { value: 'transfer', label: '转账' },
-            ]"
-          />
-          <UiAmountInput
-            v-model="ruleForm.amountYuan"
-            placeholder="金额（元）"
-            title="周期账单金额"
-          />
+        <div class="space-y-1">
+          <label class="text-xs text-[var(--zest-fg-muted)]">规则名称</label>
+          <UiInput v-model="ruleForm.name" placeholder="例如：房租、Apple Music" />
         </div>
         <div class="grid grid-cols-2 gap-2.5">
-          <UiSelect
-            v-model="ruleForm.accountId"
-            size="md"
-            :options="accounts.map((a) => ({ value: a.id, label: a.name }))"
-          />
-          <UiSelect
-            v-if="ruleForm.type !== 'transfer'"
-            v-model="ruleForm.categoryId"
-            size="md"
-            :options="categories.filter((x) => x.type === ruleForm.type && !x.isArchived).map((c) => ({ value: c.id, label: c.name }))"
-          />
-          <UiSelect
-            v-else
-            v-model="ruleForm.targetAccountId"
-            size="md"
-            :options="accounts.map((a) => ({ value: a.id, label: a.name }))"
-          />
+          <div class="space-y-1">
+            <label class="text-xs text-[var(--zest-fg-muted)]">交易类型</label>
+            <UiSelect
+              v-model="ruleForm.type"
+              size="md"
+              aria-label="交易类型"
+              :options="[
+                { value: 'expense', label: '支出' },
+                { value: 'income', label: '收入' },
+                { value: 'transfer', label: '转账' },
+              ]"
+            />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs text-[var(--zest-fg-muted)]">金额（元）</label>
+            <UiAmountInput
+              v-model="ruleForm.amountYuan"
+              placeholder="0.00"
+              title="周期账单金额"
+            />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="space-y-1">
+            <label class="text-xs text-[var(--zest-fg-muted)]">
+              {{ ruleForm.type === 'transfer' ? '转出账户' : '账户' }}
+            </label>
+            <UiSelect
+              v-model="ruleForm.accountId"
+              size="md"
+              :aria-label="ruleForm.type === 'transfer' ? '转出账户' : '账户'"
+              :options="activeAccountsList.map((a) => ({ value: a.id, label: a.name }))"
+            />
+          </div>
+          <div v-if="ruleForm.type !== 'transfer'" class="space-y-1">
+            <label class="text-xs text-[var(--zest-fg-muted)]">分类</label>
+            <UiSelect
+              v-model="ruleForm.categoryId"
+              size="md"
+              aria-label="分类"
+              :options="categories.filter((x) => x.type === ruleForm.type && !x.isArchived).map((c) => ({ value: c.id, label: c.name }))"
+            />
+          </div>
+          <div v-else class="space-y-1">
+            <label class="text-xs text-[var(--zest-fg-muted)]">转入账户</label>
+            <UiSelect
+              v-model="ruleForm.targetAccountId"
+              size="md"
+              aria-label="转入账户"
+              :options="transferTargetAccounts.map((a) => ({ value: a.id, label: a.name }))"
+            />
+          </div>
         </div>
         <div class="grid grid-cols-3 gap-2">
-          <UiSelect
-            v-model="ruleForm.frequency"
-            size="md"
-            :options="[
-              { value: 'daily', label: '每天' },
-              { value: 'weekly', label: '每周' },
-              { value: 'monthly', label: '每月' },
-              { value: 'yearly', label: '每年' },
-            ]"
-          />
-          <UiSelect
-            v-model="ruleForm.executionMode"
-            size="md"
-            :options="[
-              { value: 'auto', label: '自动入账' },
-              { value: 'manual_confirm', label: '待确认提醒' },
-            ]"
-          />
-          <UiDatePicker v-model="ruleForm.startDate" size="md" aria-label="选择周期起始日期" />
+          <div class="space-y-1">
+            <label class="text-xs text-[var(--zest-fg-muted)]">重复频率</label>
+            <UiSelect
+              v-model="ruleForm.frequency"
+              size="md"
+              aria-label="重复频率"
+              :options="[
+                { value: 'daily', label: '每天' },
+                { value: 'weekly', label: '每周' },
+                { value: 'monthly', label: '每月' },
+                { value: 'yearly', label: '每年' },
+              ]"
+            />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs text-[var(--zest-fg-muted)]">入账方式</label>
+            <UiSelect
+              v-model="ruleForm.executionMode"
+              size="md"
+              aria-label="入账方式"
+              :options="[
+                { value: 'auto', label: '自动入账' },
+                { value: 'manual_confirm', label: '待确认提醒' },
+              ]"
+            />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs text-[var(--zest-fg-muted)]">开始日期</label>
+            <UiDatePicker v-model="ruleForm.startDate" size="md" aria-label="选择周期起始日期" />
+          </div>
         </div>
-        <UiInput v-model="ruleForm.note" placeholder="备注（可选）" />
+        <p v-if="willPostImmediatelyToday" class="text-[11px] text-[var(--zest-primary)]">
+          开始日期为今天时，保存后将立即生成首笔记录
+        </p>
+        <div class="space-y-1">
+          <label class="text-xs text-[var(--zest-fg-muted)]">备注（可选）</label>
+          <UiInput v-model="ruleForm.note" placeholder="补充说明" />
+        </div>
+        <p v-if="ruleFormError" data-testid="recurring-form-error" class="text-xs text-rose-600 dark:text-rose-400">
+          {{ ruleFormError }}
+        </p>
         <div class="flex justify-end gap-2 pt-2">
           <UiButton variant="secondary" @click="ruleModalOpen = false">取消</UiButton>
           <UiButton type="submit">保存规则</UiButton>
         </div>
       </form>
+    </UiDialog>
+
+    <!-- 删除周期规则确认弹窗 -->
+    <UiDialog
+      :open="Boolean(deleteRuleTarget)"
+      title="确认删除周期规则"
+      max-width-class="max-w-sm"
+      @update:open="(val) => { if (!val) deleteRuleTarget = null; }"
+    >
+      <div v-if="deleteRuleTarget" class="space-y-4">
+        <p class="text-xs leading-relaxed text-[var(--zest-fg-muted)]">
+          确定删除周期规则「<strong class="text-[var(--zest-fg)]">{{ deleteRuleTarget.name }}</strong>」？删除后将不再自动生成后续账单，已生成的历史流水不受影响。
+        </p>
+        <div class="flex justify-end gap-2">
+          <UiButton variant="secondary" size="sm" :disabled="deletingRule" @click="deleteRuleTarget = null">
+            取消
+          </UiButton>
+          <UiButton
+            variant="danger"
+            size="sm"
+            :disabled="deletingRule"
+            data-testid="recurring-confirm-delete"
+            @click="confirmDeleteRule"
+          >
+            {{ deletingRule ? '删除中...' : '确认删除' }}
+          </UiButton>
+        </div>
+      </div>
     </UiDialog>
 
     <!-- 待确认周期入账弹窗 -->

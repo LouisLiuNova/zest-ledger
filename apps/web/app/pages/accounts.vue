@@ -26,6 +26,7 @@ const loading = ref(true);
 
 const accountModalOpen = ref(false);
 const editingAccountId = ref<string | null>(null);
+const accountFormError = ref('');
 const accForm = reactive({
   groupId: '',
   name: '',
@@ -38,6 +39,9 @@ const accForm = reactive({
   color: '#FF6B4A',
   cardGradient: 'linear-gradient(135deg, #FF6B4A 0%, #F97316 100%)',
 });
+
+const archiveConfirmTarget = ref<AccountItem | null>(null);
+const archiving = ref(false);
 
 const adjustModalOpen = ref(false);
 const adjustingAccount = ref<AccountItem | null>(null);
@@ -57,9 +61,26 @@ const TYPE_LABELS: Record<string, string> = {
   debit: '储蓄卡',
   credit: '信用卡',
   ewallet: '电子钱包',
-  investment: '投资账户',
+  investment: '理财投资',
   other: '其他',
 };
+
+const accountNamePlaceholder = computed(() => {
+  switch (accForm.accountType) {
+    case 'credit':
+      return '例如：招商银行信用卡';
+    case 'ewallet':
+      return '例如：微信零钱';
+    case 'investment':
+      return '例如：余额宝 / 证券账户';
+    case 'cash':
+      return '例如：日常现金';
+    case 'other':
+      return '例如：住房公积金';
+    default:
+      return '例如：招商银行储蓄卡';
+  }
+});
 
 const groupedAccounts = computed(() => {
   return accountGroups.value.map((grp) => ({
@@ -83,9 +104,37 @@ async function refresh() {
 
 watch(showArchived, refresh);
 
+watch(
+  () => accForm.accountType,
+  (nextType) => {
+    if (editingAccountId.value || !accountModalOpen.value) return;
+    if (nextType === 'credit') {
+      const liabilityGroup = accountGroups.value.find((g) => g.kind === 'liability');
+      if (liabilityGroup) accForm.groupId = liabilityGroup.id;
+    } else {
+      const currentGroup = accountGroups.value.find((g) => g.id === accForm.groupId);
+      if (!currentGroup || currentGroup.kind === 'liability') {
+        const assetGroup = accountGroups.value.find((g) => g.kind === 'asset');
+        if (assetGroup) accForm.groupId = assetGroup.id;
+      }
+    }
+  },
+);
+
+watch(
+  () => accForm.name,
+  () => {
+    if (accountFormError.value && accForm.name.trim()) {
+      accountFormError.value = '';
+    }
+  },
+);
+
 function openCreateModal() {
   editingAccountId.value = null;
-  accForm.groupId = accountGroups.value[0]?.id ?? '';
+  accountFormError.value = '';
+  const assetGroup = accountGroups.value.find((g) => g.kind === 'asset');
+  accForm.groupId = assetGroup?.id ?? accountGroups.value[0]?.id ?? '';
   accForm.name = '';
   accForm.accountType = 'debit';
   accForm.initialBalanceYuan = '0';
@@ -100,6 +149,7 @@ function openCreateModal() {
 
 function openEditModal(acc: AccountItem) {
   editingAccountId.value = acc.id;
+  accountFormError.value = '';
   accForm.groupId = acc.groupId;
   accForm.name = acc.name;
   accForm.accountType = acc.accountType;
@@ -131,6 +181,11 @@ const adjustDeltaPreview = computed(() => {
 });
 
 async function saveAccount() {
+  accountFormError.value = '';
+  if (!accForm.name.trim()) {
+    accountFormError.value = '请输入账户名称';
+    return;
+  }
   try {
     const payload = {
       groupId: accForm.groupId,
@@ -165,8 +220,10 @@ async function saveAccount() {
     accountModalOpen.value = false;
     await refresh();
   } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : '保存账户失败';
+    accountFormError.value = msg;
     pushToast({
-      message: err instanceof Error ? err.message : '保存账户失败',
+      message: msg,
       variant: 'error',
     });
   }
@@ -180,7 +237,7 @@ function openAdjustModal(acc: AccountItem) {
 }
 
 async function submitAdjustBalance() {
-  if (!adjustingAccount.value) return;
+  if (!adjustingAccount.value || adjustDeltaPreview.value === 0) return;
   try {
     const targetBalance = evaluateExpressionToFen(targetBalanceYuan.value, {
       allowZero: true,
@@ -201,11 +258,11 @@ async function submitAdjustBalance() {
   }
 }
 
-async function toggleArchive(acc: AccountItem) {
+async function executeArchiveToggle(acc: AccountItem) {
   try {
     await api.post(`/api/v1/accounts/${acc.id}/archive`, { archived: !acc.isArchived });
     pushToast({
-      message: acc.isArchived ? '已恢复账户' : '已归档账户（历史流水完整保留）',
+      message: acc.isArchived ? '已恢复账户' : '已归档账户（历史流水与余额已保留）',
       variant: 'success',
     });
     await refresh();
@@ -214,6 +271,25 @@ async function toggleArchive(acc: AccountItem) {
       message: err instanceof Error ? err.message : '操作失败',
       variant: 'error',
     });
+  }
+}
+
+function toggleArchive(acc: AccountItem) {
+  if (acc.isArchived) {
+    void executeArchiveToggle(acc);
+    return;
+  }
+  archiveConfirmTarget.value = acc;
+}
+
+async function confirmArchiveAccount() {
+  if (!archiveConfirmTarget.value || archiving.value) return;
+  archiving.value = true;
+  try {
+    await executeArchiveToggle(archiveConfirmTarget.value);
+    archiveConfirmTarget.value = null;
+  } finally {
+    archiving.value = false;
   }
 }
 
@@ -267,7 +343,7 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
         <div class="flex items-baseline justify-between gap-2">
           <div class="text-xs text-[var(--zest-fg-muted)]">净资产</div>
           <div class="text-[11px] text-[var(--zest-fg-muted)] hidden sm:block">
-            仅计入勾选净资产的账户
+            仅统计已开启「计入净资产」的账户
           </div>
         </div>
         <div class="text-2xl md:text-3xl font-extrabold tabular-nums mt-0.5 sm:mt-1" data-testid="net-worth-value">
@@ -310,7 +386,7 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
               {{ displayAmount(acc.currentBalance) }}
             </span>
             <span class="text-[11px] opacity-85 inline-flex items-center gap-0.5 whitespace-nowrap">
-              流水 <ChevronRight class="w-3 h-3" />
+              查看流水 <ChevronRight class="w-3 h-3" />
             </span>
           </div>
         </NuxtLink>
@@ -335,7 +411,7 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
                   : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
               "
             >
-              {{ entry.group.kind === 'asset' ? '资产' : '负债' }}
+              {{ entry.group.kind === 'asset' ? '资产类' : '负债类' }}
             </span>
           </div>
           <span class="text-xs text-[var(--zest-fg-muted)] tabular-nums">
@@ -375,11 +451,11 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
                       已归档
                     </span>
                   </div>
-                  <div class="text-xs text-[var(--zest-fg-muted)] flex items-center gap-1">
+                  <div class="text-xs text-[var(--zest-fg-muted)] flex items-center gap-1.5 flex-wrap">
                     <span>{{ TYPE_LABELS[acc.accountType] || acc.accountType }}</span>
-                    <span v-if="!acc.includeInNetWorth"> · 不计入净资产</span>
-                    <span class="text-[var(--zest-primary)] inline-flex items-center gap-0.5 ml-1">
-                      · 流水 <ChevronRight class="w-3 h-3" />
+                    <span v-if="!acc.includeInNetWorth">· 不计入净资产</span>
+                    <span class="text-[var(--zest-primary)] inline-flex items-center gap-0.5 font-medium">
+                      · 查看流水 <ChevronRight class="w-3 h-3" />
                     </span>
                   </div>
                 </div>
@@ -416,7 +492,7 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
                 @click="triggerRepayCreditCard(acc)"
               >
                 <ArrowLeftRight class="w-3 h-3" />
-                <span>一键还款</span>
+                <span>去还款</span>
               </button>
             </div>
 
@@ -444,7 +520,6 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
     <UiDialog
       v-model:open="accountModalOpen"
       :title="editingAccountId ? '编辑账户' : '新增账户'"
-      description="配置账户分组、类型与信用卡辅助账期信息"
     >
       <form class="space-y-3.5" @submit.prevent="saveAccount">
         <div class="grid grid-cols-2 gap-3">
@@ -453,7 +528,7 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
             <UiSelect
               v-model="accForm.groupId"
               size="md"
-              :options="accountGroups.map((g) => ({ value: g.id, label: `${g.name} (${g.kind === 'asset' ? '资产' : '负债'})` }))"
+              :options="accountGroups.map((g) => ({ value: g.id, label: `${g.name}（${g.kind === 'asset' ? '资产' : '负债'}）` }))"
             />
           </div>
           <div class="space-y-1">
@@ -475,13 +550,14 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
 
         <div class="space-y-1">
           <label class="text-xs text-[var(--zest-fg-muted)]">账户名称</label>
-          <UiInput v-model="accForm.name" placeholder="例如：招商银行储蓄卡" />
+          <UiInput v-model="accForm.name" :placeholder="accountNamePlaceholder" />
+          <p v-if="accountFormError" data-testid="account-form-error" class="text-xs text-rose-600 dark:text-rose-400">
+            {{ accountFormError }}
+          </p>
         </div>
 
         <div v-if="!editingAccountId" class="space-y-1">
-          <label class="text-xs text-[var(--zest-fg-muted)]">
-            期初余额（元，负债欠款请填负数如 -1200）
-          </label>
+          <label class="text-xs text-[var(--zest-fg-muted)]">期初余额（元）</label>
           <UiAmountInput
             v-model="accForm.initialBalanceYuan"
             placeholder="0.00"
@@ -490,11 +566,14 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
             allow-zero
             allow-empty
           />
+          <p class="text-[11px] text-[var(--zest-fg-muted)]">
+            如为负债或待还欠款，请填写负数（例：-1200）
+          </p>
         </div>
 
         <div v-if="accForm.accountType === 'credit'" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div class="space-y-1">
-            <label class="text-xs text-[var(--zest-fg-muted)]">信用额度(元)</label>
+            <label class="text-xs text-[var(--zest-fg-muted)]">信用额度（元）</label>
             <UiAmountInput
               v-model="accForm.creditLimitYuan"
               placeholder="30000"
@@ -524,7 +603,7 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
         </div>
 
         <div class="space-y-1.5">
-          <label class="text-xs text-[var(--zest-fg-muted)]">卡片渐变风格</label>
+          <label class="text-xs text-[var(--zest-fg-muted)]">卡片配色</label>
           <div class="flex items-center gap-2">
             <button
               v-for="grad in GRADIENT_PRESETS"
@@ -539,7 +618,7 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
         </div>
 
         <label class="flex items-center justify-between text-xs pt-1 cursor-pointer">
-          <span>计入总净资产统计</span>
+          <span>计入净资产</span>
           <UiSwitch v-model="accForm.includeInNetWorth" />
         </label>
 
@@ -554,7 +633,7 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
     <UiDialog
       v-model:open="adjustModalOpen"
       title="余额调整（平账）"
-      description="仅变更账户余额与净资产，不污染常规收支消费报表"
+      description="直接调整账户当前余额，不计入日常收支统计"
       max-width-class="max-w-md"
     >
       <form v-if="adjustingAccount" class="space-y-4" @submit.prevent="submitAdjustBalance">
@@ -591,7 +670,7 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
             >
               {{
                 adjustDeltaPreview === 0
-                  ? '无变化'
+                  ? '余额无变化，无需调整'
                   : `${adjustDeltaPreview > 0 ? '调增 ' : '调减 '}${displayAmount(adjustDeltaPreview, { signed: true })}`
               }}
             </span>
@@ -603,9 +682,33 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
         </div>
         <div class="flex justify-end gap-2">
           <UiButton variant="secondary" @click="adjustModalOpen = false">取消</UiButton>
-          <UiButton type="submit">确认平账</UiButton>
+          <UiButton type="submit" :disabled="adjustDeltaPreview === 0 || adjustDeltaPreview === null">
+            确认平账
+          </UiButton>
         </div>
       </form>
+    </UiDialog>
+
+    <!-- 归档账户确认弹窗 -->
+    <UiDialog
+      :open="Boolean(archiveConfirmTarget)"
+      title="确认归档账户"
+      max-width-class="max-w-sm"
+      @update:open="(val) => { if (!val) archiveConfirmTarget = null; }"
+    >
+      <div v-if="archiveConfirmTarget" class="space-y-4">
+        <p class="text-xs leading-relaxed text-[var(--zest-fg-muted)]">
+          归档后「<strong class="text-[var(--zest-fg)]">{{ archiveConfirmTarget.name }}</strong>」将不再显示在常用列表与记账选项中，但其历史流水和当前余额仍会保留并计入总资产与净资产（如需剔除请在编辑中关闭「计入净资产」）。
+        </p>
+        <div class="flex justify-end gap-2">
+          <UiButton variant="secondary" size="sm" :disabled="archiving" @click="archiveConfirmTarget = null">
+            取消
+          </UiButton>
+          <UiButton size="sm" :disabled="archiving" data-testid="account-confirm-archive" @click="confirmArchiveAccount">
+            {{ archiving ? '归档中...' : '确认归档' }}
+          </UiButton>
+        </div>
+      </div>
     </UiDialog>
   </div>
 </template>

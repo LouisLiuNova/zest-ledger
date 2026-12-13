@@ -491,16 +491,28 @@ onMounted(async () => {
         </div>
       </UiCard>
       <UiCard glass class="!p-3.5">
-        <div class="text-xs text-[var(--zest-fg-muted)]">日均支出 · 结余率</div>
-        <div class="text-lg sm:text-xl font-extrabold tabular-nums mt-1 flex items-baseline gap-1.5">
-          <span>{{ displayAmount(periodSummary.dailyAvgExpense) }}</span>
-          <span
-            v-if="periodSummary.savingsRate !== null"
-            class="text-xs font-semibold"
-            :class="periodSummary.savingsRate >= 0 ? 'text-[var(--zest-income)]' : 'text-[var(--zest-expense)]'"
-          >
-            {{ periodSummary.savingsRate }}%
-          </span>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="text-xs text-[var(--zest-fg-muted)]">日均支出</div>
+            <div class="text-base sm:text-lg font-extrabold tabular-nums mt-1">
+              {{ displayAmount(periodSummary.dailyAvgExpense) }}
+            </div>
+          </div>
+          <div>
+            <div class="text-xs text-[var(--zest-fg-muted)]">结余率</div>
+            <div
+              class="text-base sm:text-lg font-extrabold tabular-nums mt-1"
+              :class="
+                periodSummary.savingsRate === null
+                  ? 'text-[var(--zest-fg-muted)]'
+                  : periodSummary.savingsRate >= 0
+                    ? 'text-[var(--zest-income)]'
+                    : 'text-[var(--zest-expense)]'
+              "
+            >
+              {{ periodSummary.savingsRate !== null ? `${periodSummary.savingsRate}%` : '--' }}
+            </div>
+          </div>
         </div>
       </UiCard>
     </div>
@@ -611,16 +623,15 @@ onMounted(async () => {
 
     <!-- 6. 资金流向 -->
     <section class="space-y-3 pt-1">
-      <div class="flex items-center gap-2 px-1">
-        <Sparkles class="w-4 h-4 text-[var(--zest-primary)]" />
-        <h2 class="text-sm font-bold tracking-tight">深度复盘 · 资金流向</h2>
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div class="flex items-center gap-2">
+          <Sparkles class="w-4 h-4 text-[var(--zest-primary)]" />
+          <h2 class="text-sm font-bold tracking-tight">资金流向</h2>
+        </div>
+        <span class="text-xs text-[var(--zest-fg-muted)]">收入去向：支出与结余分配</span>
       </div>
 
       <UiCard glass class="space-y-3" data-testid="chart-06-sankey">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-bold">资金流向</h3>
-          <span class="text-xs text-[var(--zest-fg-muted)]">收入 → 资金池 → 支出与结余</span>
-        </div>
         <ChartsCashflowSankeyChart :data="cashflowSankey" />
       </UiCard>
     </section>
@@ -670,7 +681,7 @@ onMounted(async () => {
           to="/budgets"
           class="inline-flex items-center gap-0.5 text-xs font-semibold text-[var(--zest-primary)] hover:underline whitespace-nowrap"
         >
-          <span>调整预算</span>
+          <span>{{ budgetPace?.totalBudget ? '调整预算' : '去设置预算' }}</span>
           <ChevronRight class="w-3.5 h-3.5" />
         </NuxtLink>
       </div>

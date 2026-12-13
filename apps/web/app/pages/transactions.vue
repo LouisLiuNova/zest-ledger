@@ -327,7 +327,10 @@ onMounted(async () => {
     <div class="flex items-center justify-between gap-2.5">
       <div class="min-w-0">
         <h1 class="hidden md:block text-2xl font-bold tracking-tight">收支流水</h1>
-        <p class="text-xs text-[var(--zest-fg-muted)] md:mt-0.5 tabular-nums leading-snug">
+        <p
+          v-if="viewMode === 'list'"
+          class="text-xs text-[var(--zest-fg-muted)] md:mt-0.5 tabular-nums leading-snug"
+        >
           <template v-if="!hasLoadedOnce && loading">正在加载流水...</template>
           <template v-else>
             <span class="whitespace-nowrap">共 {{ total }} 笔</span>
@@ -453,7 +456,8 @@ onMounted(async () => {
             <button
               type="submit"
               class="w-9 h-9 zest-control bg-[var(--zest-surface-2)] hover:border-[var(--zest-primary)]/60 flex items-center justify-center cursor-pointer transition-colors shrink-0"
-              aria-label="筛选"
+              aria-label="搜索"
+              title="搜索"
             >
               <Search class="w-3.5 h-3.5" />
             </button>
@@ -483,7 +487,7 @@ onMounted(async () => {
           @click="resetAllFilters"
         >
           <RotateCcw class="w-3 h-3" />
-          <span>清除全部</span>
+          <span>重置筛选</span>
         </button>
       </div>
     </UiCard>
@@ -498,13 +502,15 @@ onMounted(async () => {
       </div>
 
       <UiCard v-else-if="!loading && groupedByDate.length === 0" glass class="py-12 text-center space-y-3">
-        <p class="text-sm font-semibold">该时段暂无符合条件的流水记录</p>
+        <p class="text-sm font-semibold">
+          {{ activeFilterCount > 0 ? '未找到符合当前筛选条件的流水' : '该时段暂无流水记录' }}
+        </p>
         <p class="text-xs text-[var(--zest-fg-muted)]">
-          {{ activeFilterCount > 0 ? '可清除部分筛选条件后查看，或直接记一笔' : '点击下方「记一笔」记录账单' }}
+          {{ activeFilterCount > 0 ? '可调整关键词或时间范围，或重置筛选查看全部' : '点击「记一笔」记录账单' }}
         </p>
         <div class="flex items-center justify-center gap-2 pt-1">
           <UiButton v-if="activeFilterCount > 0" size="sm" variant="secondary" @click="resetAllFilters">
-            清除筛选
+            重置筛选
           </UiButton>
           <UiButton size="sm" @click="openQuickAdd()">
             <Plus class="w-3.5 h-3.5" />
@@ -562,7 +568,6 @@ onMounted(async () => {
     <UiDialog
       v-model:open="filterDrawerOpen"
       title="筛选流水"
-      description="按备注关键词、类型、账户、分类或标签筛选"
       max-width-class="max-w-md"
     >
       <form class="space-y-3.5" @submit.prevent="filterDrawerOpen = false">
