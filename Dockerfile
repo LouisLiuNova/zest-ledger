@@ -14,7 +14,15 @@ RUN bun install --frozen-lockfile
 COPY packages/shared packages/shared
 COPY apps/web apps/web
 
-ENV NUXT_TELEMETRY_DISABLED=1
+ARG ZEST_APP_VERSION=""
+ARG ZEST_RELEASE_CHANNEL=""
+ARG ZEST_BUILD_DATE=""
+ARG ZEST_COMMIT_SHA=""
+ENV NUXT_TELEMETRY_DISABLED=1 \
+    ZEST_APP_VERSION=${ZEST_APP_VERSION} \
+    ZEST_RELEASE_CHANNEL=${ZEST_RELEASE_CHANNEL} \
+    ZEST_BUILD_DATE=${ZEST_BUILD_DATE} \
+    ZEST_COMMIT_SHA=${ZEST_COMMIT_SHA}
 RUN ./apps/web/node_modules/.bin/nuxt prepare apps/web && \
     ./apps/web/node_modules/.bin/nuxt generate apps/web
 

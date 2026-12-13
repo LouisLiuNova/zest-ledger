@@ -1,4 +1,32 @@
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
+import { resolveAppReleaseInfo } from './app/utils/appRelease';
+
+function tryGit(command: string): string {
+  try {
+    return execSync(command, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return '';
+  }
+}
+
+const rootPkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
+  version?: string;
+};
+const commitSha = (process.env.ZEST_COMMIT_SHA || tryGit('git rev-parse --short HEAD')).slice(0, 7);
+const explicitVersion = (process.env.ZEST_APP_VERSION || '').trim();
+const exactTag = explicitVersion ? '' : tryGit('git describe --tags --exact-match');
+const gitDirty = exactTag ? Boolean(tryGit('git status --porcelain')) : false;
+const { appVersion, releaseChannel } = resolveAppReleaseInfo({
+  packageVersion: rootPkg.version,
+  explicitVersion,
+  explicitChannel: process.env.ZEST_RELEASE_CHANNEL,
+  exactTag,
+  gitDirty,
+  commitSha,
+});
+const buildDate = (process.env.ZEST_BUILD_DATE || '').trim() || new Date().toISOString();
 
 const apiTarget = process.env.ZEST_API_TARGET || 'http://127.0.0.1:3000';
 
@@ -14,6 +42,16 @@ export default defineNuxtConfig({
   modules: ['@vite-pwa/nuxt'],
 
   css: ['~/assets/css/tailwind.css', '~/assets/css/themes.css'],
+
+  runtimeConfig: {
+    public: {
+      appName: 'Zest 轻柚',
+      appVersion,
+      releaseChannel,
+      buildDate,
+      commitSha,
+    },
+  },
 
   vite: {
     plugins: [tailwindcss()],
