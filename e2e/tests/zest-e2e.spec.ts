@@ -38,7 +38,7 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     page,
     isMobile,
   }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(120_000);
     await login(page);
 
     // 0. 首页默认 A (Bento) 四维卡片与无重型燃尽曲线校验
@@ -370,6 +370,116 @@ test.describe('Zest 轻柚 full E2E verification', () => {
       await expect(spotlightInput).toBeVisible();
       await spotlightInput.fill('百货');
       await expect(page.getByText('百货消费')).toBeVisible();
+      await page.keyboard.press('Escape');
     }
+
+    // 7. 窄屏 & 编辑闭环回归：新建二级分类 -> 残留交通出行未保存关闭 -> 整行编辑回显 -> 390/360 保存按钮首屏可见 -> 删除二次确认与撤回 -> 统计下钻
+    const regNote = isMobile ? '回归拿铁移动' : '回归拿铁桌面';
+    await page.goto('/');
+    if (isMobile) {
+      await page.getByTestId('mobile-quick-add-btn').click();
+    } else {
+      await page.locator('h1').click();
+      await page.keyboard.press('n');
+    }
+    await expect(panel).toBeVisible();
+    await page.getByTestId('cat-btn-cat_exp_food').click();
+    await page.getByTestId('cat-child-cat_exp_food_coffee').click();
+    for (const ch of ['3', '3', '.', '5']) {
+      await panel.getByRole('button', { name: ch, exact: true }).click();
+    }
+    await panel.getByPlaceholder(/添加备注/).fill(regNote);
+    await page.getByTestId('quick-add-submit').click();
+    await expect(panel).toBeHidden();
+
+    // 故意先打开一次选择「交通出行」然后不保存直接关闭（复现 C3 状态残留）
+    if (isMobile) {
+      await page.getByTestId('mobile-quick-add-btn').click();
+    } else {
+      await page.keyboard.press('n');
+    }
+    await expect(panel).toBeVisible();
+    await page.getByTestId('cat-btn-cat_exp_transport').click();
+    await page.getByRole('button', { name: '关闭面板' }).click();
+    await expect(panel).toBeHidden();
+
+    // 进入流水页，点击 regNote 整行进入编辑，校验父/子分类精准回显且无残留
+    await page.goto('/transactions');
+    const regRow = page.getByTestId('tx-row').filter({ hasText: regNote }).first();
+    await expect(regRow).toBeVisible();
+    await regRow.click();
+    await expect(panel).toBeVisible();
+    await expect(page.getByTestId('quick-add-edit-badge')).toBeVisible();
+    await expect(page.getByTestId('quick-add-selected-category')).toContainText('餐饮美食');
+    await expect(page.getByTestId('quick-add-selected-category')).toContainText('咖啡奶茶');
+    await expect(page.getByTestId('cat-btn-cat_exp_food')).toHaveAttribute('data-selected', 'true');
+    await expect(page.getByTestId('cat-btn-cat_exp_transport')).toHaveAttribute(
+      'data-selected',
+      'false',
+    );
+    await expect(page.getByTestId('cat-child-cat_exp_food_coffee')).toBeVisible();
+    await expect(page.getByTestId('cat-child-cat_exp_food_coffee')).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
+
+    // 移动端校验 390x844（展开标签/转账）与 360x740 下保存按钮始终完整在首屏内
+    if (isMobile) {
+      await panel.getByRole('button', { name: /标签/ }).click();
+      const submitBox390 = await page.getByTestId('quick-add-submit').boundingBox();
+      expect(submitBox390).not.toBeNull();
+      expect(submitBox390!.y + submitBox390!.height).toBeLessThanOrEqual(844);
+
+      await page.getByTestId('quick-type-transfer').click();
+      const transferSubmitBox = await page.getByTestId('quick-add-submit').boundingBox();
+      expect(transferSubmitBox).not.toBeNull();
+      expect(transferSubmitBox!.y + transferSubmitBox!.height).toBeLessThanOrEqual(844);
+
+      await page.setViewportSize({ width: 360, height: 740 });
+      await page.getByTestId('quick-type-expense').click();
+      await page.getByTestId('cat-btn-cat_exp_food').click();
+      const submitBox360 = await page.getByTestId('quick-add-submit').boundingBox();
+      expect(submitBox360).not.toBeNull();
+      expect(submitBox360!.y + submitBox360!.height).toBeLessThanOrEqual(740);
+      await page.setViewportSize({ width: 390, height: 844 });
+
+      // 关掉重新打开回归拿铁进行安全删除测试
+      await page.getByRole('button', { name: '关闭面板' }).click();
+      await expect(panel).toBeHidden();
+      await regRow.click();
+      await expect(panel).toBeVisible();
+    }
+
+    // 验证安全删除二次确认与撤回
+    await page.getByTestId('quick-add-delete').click();
+    await expect(page.getByTestId('tx-confirm-delete')).toBeVisible();
+    await page.getByTestId('tx-cancel-delete').click();
+    await expect(page.getByTestId('tx-confirm-delete')).toBeHidden();
+    await expect(panel).toBeVisible();
+
+    await page.getByTestId('quick-add-delete').click();
+    await page.getByTestId('tx-confirm-delete').click();
+    await expect(panel).toBeHidden();
+    await expect(page.getByTestId('tx-row').filter({ hasText: regNote })).toHaveCount(0);
+    const undoDeleteBtn = page.getByRole('button', { name: '撤回删除' });
+    await expect(undoDeleteBtn).toBeVisible();
+    await undoDeleteBtn.click();
+    await expect(page.getByTestId('tx-row').filter({ hasText: regNote })).toBeVisible();
+
+    // 验证统计页分类下钻与热力图格子下钻闭环
+    await page.goto('/analytics');
+    await page.getByTestId('breakdown-item-cat_exp_food').click();
+    await expect(page.getByTestId('breakdown-parent-tx-link')).toBeVisible();
+    await page.getByTestId('breakdown-parent-tx-link').click();
+    await expect(page).toHaveURL(/\/transactions.*categoryId=cat_exp_food/);
+    await expect(page.getByTestId('active-filter-chips')).toBeVisible();
+
+    await page.goto('/analytics');
+    const heatmapRect = page.locator('[data-testid="annual-heatmap-wrapper"] svg rect.vch__day__square').last();
+    await expect(heatmapRect).toBeVisible();
+    await heatmapRect.click();
+    await expect(page.getByTestId('heatmap-selected-day')).toBeVisible();
+    await page.getByTestId('heatmap-view-day-tx').click();
+    await expect(page).toHaveURL(/\/transactions\?startDate=\d{4}-\d{2}-\d{2}&endDate=\d{4}-\d{2}-\d{2}/);
   });
 });
