@@ -14,7 +14,7 @@ async function login(page: Page) {
   await passwordInput.fill('wrong-password');
   await expect(submitBtn).toBeEnabled();
   await submitBtn.click();
-  await expect(page.getByTestId('login-error')).toContainText('管理员口令错误');
+  await expect(page.getByTestId('login-error')).toContainText('管理员密码错误');
 
   await passwordInput.fill(PASSWORD);
   await submitBtn.click();
@@ -236,7 +236,7 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await expect(page.getByTestId('adjust-balance-delta')).toBeVisible();
     await page.getByRole('button', { name: '取消' }).click();
 
-    await page.getByRole('button', { name: '一键还款' }).first().click();
+    await page.getByRole('button', { name: '去还款' }).first().click();
     const repayPanel = page.getByTestId('quick-add-panel');
     await expect(repayPanel).toBeVisible();
     await page.getByRole('button', { name: '关闭面板' }).click();
@@ -245,7 +245,10 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     // 流水页筛选栏零溢出校验 + Reka UI 日期区间预设
     await page.goto('/transactions');
     await expect(page.locator('input[type="date"], input[type="month"]')).toHaveCount(0);
-    const filterBtnBox = await page.getByRole('button', { name: '筛选', exact: true }).boundingBox();
+    const filterBtn = isMobile
+      ? page.getByRole('button', { name: '筛选', exact: true })
+      : page.getByRole('button', { name: '搜索', exact: true });
+    const filterBtnBox = await filterBtn.boundingBox();
     const viewportW = page.viewportSize()?.width ?? 1280;
     expect((filterBtnBox?.x ?? 0) + (filterBtnBox?.width ?? 0)).toBeLessThanOrEqual(viewportW);
     await page.getByTestId('date-range-trigger').click();
