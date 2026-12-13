@@ -31,12 +31,12 @@ function updateViewport() {
 const dialogTitle = computed(() => (isCompact.value ? '全局检索' : '全局检索 (⌘K)'));
 
 const quickPages = [
-  { to: '/', label: '总览工作台' },
-  { to: '/transactions', label: '流水明细' },
-  { to: '/analytics', label: '统计与洞察' },
-  { to: '/accounts', label: '资产与账户' },
-  { to: '/budgets', label: '预算与周期记账' },
-  { to: '/settings', label: '主题与设置' },
+  { to: '/', label: '总览' },
+  { to: '/transactions', label: '流水' },
+  { to: '/analytics', label: '统计' },
+  { to: '/accounts', label: '账户' },
+  { to: '/budgets', label: '预算与周期' },
+  { to: '/settings', label: '设置' },
 ];
 
 function getCategoryName(id: string | null) {

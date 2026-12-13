@@ -139,13 +139,13 @@ function handleMainAction(keepOpen = false) {
         v-if="mode === 'quick-add' && !isEditing && !hasOperator"
         type="button"
         title="保存并再记一笔"
-        class="zest-keypad-btn min-h-[42px] sm:min-h-[46px] px-2 flex items-center justify-center gap-1 text-xs font-semibold text-[var(--zest-primary)] cursor-pointer whitespace-nowrap"
+        class="zest-keypad-btn min-h-[42px] sm:min-h-[46px] px-1.5 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-semibold text-[var(--zest-primary)] cursor-pointer whitespace-nowrap"
         :disabled="submitting"
         data-testid="quick-add-save-next"
         @click="handleMainAction(true)"
       >
         <PlusCircle class="w-3.5 h-3.5 shrink-0" />
-        <span>再记</span>
+        <span>保存并再记</span>
       </button>
       <button
         type="button"

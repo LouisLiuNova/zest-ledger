@@ -68,7 +68,7 @@ const budgetPct = computed(() => Math.min(100, Math.round(props.budgetRatio * 10
                 {{ formatMoney(summary.periods[pid].income) }}
               </span>
             </span>
-            <span class="tabular-nums whitespace-nowrap shrink-0">{{ summary.periods[pid].count }} 笔</span>
+            <span class="tabular-nums whitespace-nowrap shrink-0">收支 {{ summary.periods[pid].count }} 笔</span>
           </div>
         </div>
       </button>
@@ -211,7 +211,7 @@ const budgetPct = computed(() => Math.min(100, Math.round(props.budgetRatio * 10
         </div>
 
         <div v-if="summary.recentTransactions.length === 0" class="text-xs text-[var(--zest-fg-muted)] py-6 text-center">
-          暂无最近流水，点击上方「记一笔」开始记账
+          暂无近期流水
         </div>
         <div v-else class="divide-y divide-[var(--zest-border)]">
           <LedgerTransactionRow

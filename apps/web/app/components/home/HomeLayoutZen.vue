@@ -100,7 +100,7 @@ const activePeriod = computed(() => props.summary.periods[props.selectedPeriod])
           </span>
         </div>
         <div class="text-[11px] text-[var(--zest-fg-muted)] mt-1 tabular-nums whitespace-nowrap truncate">
-          {{ summary.periods[pid].count }} 笔 · 入 {{ formatMoney(summary.periods[pid].income) }}
+          收支 {{ summary.periods[pid].count }} 笔 · 入 {{ formatMoney(summary.periods[pid].income) }}
         </div>
       </button>
     </div>

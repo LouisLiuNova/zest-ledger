@@ -64,8 +64,8 @@ const presets = computed(() => {
   const yest = cur.subtract({ days: 1 });
   const prevMonthAnchor = cur.subtract({ months: 1 });
   return [
-    { id: 'today', label: '本日', start: cur, end: cur },
-    { id: 'yesterday', label: '昨日', start: yest, end: yest },
+    { id: 'today', label: '今天', start: cur, end: cur },
+    { id: 'yesterday', label: '昨天', start: yest, end: yest },
     {
       id: 'week',
       label: '本周',
@@ -81,7 +81,7 @@ const presets = computed(() => {
     },
     { id: 'last7', label: '近 7 天', start: cur.subtract({ days: 6 }), end: cur },
     { id: 'last30', label: '近 30 天', start: cur.subtract({ days: 29 }), end: cur },
-    { id: 'year', label: '今年', start: startOfYear(cur), end: endOfYear(cur) },
+    { id: 'year', label: '本年', start: startOfYear(cur), end: endOfYear(cur) },
   ];
 });
 
@@ -215,6 +215,7 @@ function shiftPeriod(delta: -1 | 1) {
               v-slot="{ grid, weekDays }"
               v-model="rangeModel"
               locale="zh-CN"
+              calendar-label="选择日期范围"
               :week-starts-on="1"
               fixed-weeks
               class="space-y-2"

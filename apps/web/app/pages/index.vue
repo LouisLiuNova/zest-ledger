@@ -106,7 +106,7 @@ onMounted(async () => {
         <h1 class="text-2xl font-bold tracking-tight">财务总览</h1>
         <p class="text-xs text-[var(--zest-fg-muted)] mt-0.5">
           轻盈记录每一笔收支
-          <span>
+          <span class="hidden md:inline">
             · 按 <kbd class="px-1 py-0.5 rounded bg-[var(--zest-surface-2)]">N</kbd> 快速记账
           </span>
         </p>

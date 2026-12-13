@@ -101,7 +101,7 @@ function expenseShare(pid: HomePeriodId): number {
               {{ formatMoney(summary.periods[pid].income) }}
             </span>
           </span>
-          <span class="tabular-nums whitespace-nowrap">{{ summary.periods[pid].count }} 笔</span>
+          <span class="tabular-nums whitespace-nowrap">收支 {{ summary.periods[pid].count }} 笔</span>
         </div>
       </button>
     </div>

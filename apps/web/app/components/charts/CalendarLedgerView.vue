@@ -152,6 +152,7 @@ onMounted(() => {
       v-model="calendarModel"
       :placeholder="placeholderDate"
       locale="zh-CN"
+      calendar-label="账单日历"
       :week-starts-on="1"
       class="space-y-1.5 md:space-y-2"
     >

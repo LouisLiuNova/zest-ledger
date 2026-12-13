@@ -16,6 +16,7 @@ import {
 } from 'lucide-vue-next';
 
 const api = useApiClient();
+const router = useRouter();
 const { pushToast } = useToast();
 const { accounts, categories, tags, templates, loadAccounts } = useLedgerData();
 const { requestDeleteTransaction } = useTransactionActions();
@@ -36,6 +37,7 @@ const {
 const expandedParentId = ref<string | null>(null);
 const showTagPicker = ref(false);
 const showFeeInput = ref(false);
+const canRetry = ref(false);
 const compactSoftKeyboardOpen = ref(false);
 const noteInputRef = ref<HTMLInputElement | null>(null);
 const dragStartY = ref<number | null>(null);
@@ -123,6 +125,12 @@ const activeTags = computed(() =>
   ),
 );
 
+const notePlaceholder = computed(() => {
+  if (draft.value.type === 'income') return '添加备注（如：本月工资、报销到账...）';
+  if (draft.value.type === 'transfer') return '添加备注（如：信用卡还款、零钱提现...）';
+  return '添加备注（如：瑞幸拿铁、地铁通勤...）';
+});
+
 const livePreviewYuan = computed(() => {
   if (!draft.value.expression) return '';
   if (!hasPendingOperator(draft.value.expression)) return '';
@@ -153,12 +161,14 @@ watch(isOpen, (open) => {
   if (open) {
     showTagPicker.value = false;
     showFeeInput.value = Boolean(draft.value.feeExpression);
+    canRetry.value = false;
     compactSoftKeyboardOpen.value = false;
     syncCategoryExpansion(true);
   } else {
     expandedParentId.value = null;
     showTagPicker.value = false;
     showFeeInput.value = false;
+    canRetry.value = false;
     compactSoftKeyboardOpen.value = false;
   }
 });
@@ -185,6 +195,8 @@ watch(
 
 function switchType(nextType: 'expense' | 'income' | 'transfer') {
   draft.value.type = nextType;
+  errorMsg.value = '';
+  canRetry.value = false;
   expandedParentId.value = null;
   pickDefaultAccountAndCategory(nextType);
   syncCategoryExpansion(false);
@@ -192,6 +204,8 @@ function switchType(nextType: 'expense' | 'income' | 'transfer') {
 
 function handleApplyTemplate(tpl: (typeof templates.value)[number]) {
   applyTemplate(tpl);
+  errorMsg.value = '';
+  canRetry.value = false;
   showFeeInput.value = Boolean(draft.value.feeExpression);
   syncCategoryExpansion(true);
 }
@@ -263,15 +277,22 @@ function handleDeleteEditing() {
   });
 }
 
+function goManageTags() {
+  closeQuickAdd();
+  void router.push('/settings?tab=tags');
+}
+
 async function handleSubmit(keepOpen = false) {
   if (submitting.value) return;
   errorMsg.value = '';
+  canRetry.value = false;
 
   let amountFen = 0;
   try {
     amountFen = evaluateExpressionToFen(draft.value.expression);
   } catch (err: unknown) {
-    errorMsg.value = err instanceof Error ? err.message : '请输入有效金额';
+    canRetry.value = false;
+    errorMsg.value = err instanceof Error ? err.message : '请输入大于 0 的金额';
     return;
   }
 
@@ -280,13 +301,21 @@ async function handleSubmit(keepOpen = false) {
     try {
       feeFen = evaluateExpressionToFen(draft.value.feeExpression, { allowZero: true });
     } catch {
+      canRetry.value = false;
       errorMsg.value = '手续费格式不正确';
       return;
     }
   }
 
   if (!draft.value.accountId) {
+    canRetry.value = false;
     errorMsg.value = '请先选择账户';
+    return;
+  }
+
+  if (draft.value.type === 'transfer' && !draft.value.targetAccountId) {
+    canRetry.value = false;
+    errorMsg.value = '请选择转入账户';
     return;
   }
 
@@ -353,6 +382,7 @@ async function handleSubmit(keepOpen = false) {
     window.dispatchEvent(new CustomEvent('zest:ledger-changed'));
   } catch (err: unknown) {
     // 弱网防丢：保留全部草稿与 clientRequestId，原地显示重试入口
+    canRetry.value = true;
     errorMsg.value =
       err instanceof Error ? `${err.message}（草稿已保留，点击重试不会重复入账）` : '提交失败，请重试';
   } finally {
@@ -707,8 +737,11 @@ onMounted(() => {
                   />
                 </div>
               </div>
-              <div v-if="showFeeInput">
+              <div v-if="showFeeInput" class="space-y-1">
                 <UiInput v-model="draft.feeExpression" placeholder="转账手续费（元，默认 0）" />
+                <p class="text-[11px] text-[var(--zest-fg-muted)]">
+                  手续费将从转出账户扣除，不计入常规支出统计
+                </p>
               </div>
             </div>
 
@@ -776,13 +809,27 @@ onMounted(() => {
                   # {{ tag.name }}
                 </button>
               </div>
+              <div
+                v-else-if="showTagPicker"
+                data-testid="quick-add-no-tags"
+                class="px-3 py-2 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)] text-xs text-[var(--zest-fg-muted)] flex items-center justify-between gap-2"
+              >
+                <span>暂无可用标签</span>
+                <button
+                  type="button"
+                  class="text-[var(--zest-primary)] font-semibold hover:underline cursor-pointer shrink-0"
+                  @click="goManageTags"
+                >
+                  前往创建标签 ›
+                </button>
+              </div>
 
               <div class="flex items-center gap-2">
                 <input
                   ref="noteInputRef"
                   v-model="draft.note"
                   type="text"
-                  placeholder="添加备注（如：瑞幸拿铁、地铁通勤...）"
+                  :placeholder="notePlaceholder"
                   class="flex-1 min-w-0 h-9 px-3 zest-control bg-[var(--zest-surface)] text-xs outline-none focus:ring-2 focus:ring-[var(--zest-primary)]"
                   @focus="handleNoteFocus"
                   @blur="handleNoteBlur"
@@ -798,7 +845,7 @@ onMounted(() => {
               </div>
             </div>
 
-            <!-- 弱网错误提示与原地一键重试 -->
+            <!-- 表单校验或弱网失败提示（仅提交失败时显示重试入口） -->
             <div
               v-if="errorMsg"
               data-testid="quick-add-error"
@@ -806,6 +853,7 @@ onMounted(() => {
             >
               <span>{{ errorMsg }}</span>
               <button
+                v-if="canRetry"
                 type="button"
                 class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-600 text-white font-semibold shrink-0 cursor-pointer"
                 data-testid="quick-add-retry"
@@ -826,7 +874,7 @@ onMounted(() => {
               v-model:expression="draft.expression"
               :submitting="submitting"
               :is-editing="Boolean(draft.editingId)"
-              :has-error="Boolean(errorMsg)"
+              :has-error="canRetry"
               @submit="handleSubmit"
             />
           </div>

@@ -23,8 +23,8 @@ const { updatePreferences } = usePreferenceSync();
 
 const colorModeOptions = [
   { value: 'light', label: '浅色', icon: Sun },
-  { value: 'dark', label: '暗色', icon: Moon },
-  { value: 'system', label: '系统', icon: Monitor },
+  { value: 'dark', label: '深色', icon: Moon },
+  { value: 'system', label: '跟随系统', icon: Monitor },
 ] as const;
 
 const sidebarColorMode = computed({
@@ -59,11 +59,11 @@ function isActive(path: string) {
 }
 
 const mobileHeaderTitle = computed(() => {
-  if (route.path.startsWith('/transactions')) return '收支流水';
-  if (route.path.startsWith('/analytics')) return '统计与洞察';
-  if (route.path.startsWith('/accounts')) return '资产与账户';
+  if (route.path.startsWith('/transactions')) return '流水';
+  if (route.path.startsWith('/analytics')) return '统计';
+  if (route.path.startsWith('/accounts')) return '账户';
   if (route.path.startsWith('/budgets')) return '预算与周期';
-  if (route.path.startsWith('/settings')) return '偏好设置';
+  if (route.path.startsWith('/settings')) return '设置';
   return 'Zest 轻柚';
 });
 
@@ -173,7 +173,7 @@ function handleToggleMask() {
                 ? 'px-2.5 bg-[var(--zest-primary-soft)] text-[var(--zest-primary)]'
                 : 'w-9 hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)]'
             "
-            :aria-label="masked ? '显示金额（当前已隐藏）' : '隐藏金额'"
+            :aria-label="masked ? '显示金额' : '隐藏金额'"
             :title="masked ? '点击显示金额' : '隐藏金额'"
             data-testid="privacy-toggle"
             @click="handleToggleMask"
@@ -181,14 +181,14 @@ function handleToggleMask() {
             <EyeOff v-if="masked" class="w-4 h-4 shrink-0" />
             <Eye v-else class="w-4 h-4 shrink-0" />
             <span v-if="masked" class="text-[11px] font-semibold leading-none whitespace-nowrap">
-              已隐藏
+              显示金额
             </span>
           </button>
           <NuxtLink
             to="/settings"
             class="md:hidden w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)]"
             aria-label="设置"
-            title="偏好设置"
+            title="设置"
           >
             <Settings class="w-4 h-4" />
           </NuxtLink>

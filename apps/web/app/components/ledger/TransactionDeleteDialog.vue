@@ -73,7 +73,7 @@ const summaryAmount = computed(() => {
   <UiDialog
     v-model:open="dialogOpen"
     title="确认删除记录"
-    description="删除后将同步回滚对应账户余额，8 秒内可在提示条撤回。"
+    description="删除后将自动恢复对应账户余额，8 秒内可在提示条撤回。"
     max-width-class="max-w-sm"
   >
     <div v-if="deleteTarget" class="space-y-4">

@@ -65,7 +65,7 @@ const transactionsLink = computed(
               {{ summary.periods[pid].label }}
             </span>
             <span class="text-[11px] text-[var(--zest-fg-muted)] tabular-nums whitespace-nowrap">
-              {{ summary.periods[pid].count }} 笔
+              收支 {{ summary.periods[pid].count }} 笔
             </span>
           </div>
           <div class="mt-1.5 flex items-baseline justify-between gap-2">
@@ -118,7 +118,7 @@ const transactionsLink = computed(
             </span>
           </div>
           <p class="text-xs text-[var(--zest-fg-muted)] mt-0.5 tabular-nums">
-            {{ activePeriod.startDate }} 至 {{ activePeriod.endDate }} · {{ activePeriod.count }} 笔记录
+            {{ activePeriod.startDate }} 至 {{ activePeriod.endDate }} · {{ activePeriod.count }} 笔收支
           </p>
         </div>
 

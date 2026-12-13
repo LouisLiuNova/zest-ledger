@@ -131,6 +131,7 @@ function pickQuick(val: string) {
           v-slot="{ grid, weekDays }"
           v-model="calendarValue"
           locale="zh-CN"
+          calendar-label="选择日期"
           :week-starts-on="1"
           fixed-weeks
           class="space-y-2"

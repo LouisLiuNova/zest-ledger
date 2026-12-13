@@ -56,7 +56,7 @@ function buildCategoryLink(categoryId: string) {
           </span>
         </div>
         <p class="text-xs text-[var(--zest-fg-muted)] mt-0.5 tabular-nums">
-          共 {{ period.count }} 笔记录 · {{ period.startDate }} 至 {{ period.endDate }}
+          共 {{ period.count }} 笔收支 · {{ period.startDate }} 至 {{ period.endDate }}
         </p>
       </div>
 
@@ -179,7 +179,7 @@ function buildCategoryLink(categoryId: string) {
                 {{ period.label }}收支明细
               </DialogTitle>
               <DialogDescription class="text-xs text-[var(--zest-fg-muted)] mt-0.5 tabular-nums">
-                {{ period.subLabel }} · 共 {{ period.count }} 笔
+                {{ period.subLabel }} · 收支 {{ period.count }} 笔
               </DialogDescription>
             </div>
             <button
