@@ -58,6 +58,15 @@ function isActive(path: string) {
   return route.path.startsWith(path);
 }
 
+const mobileHeaderTitle = computed(() => {
+  if (route.path.startsWith('/transactions')) return '收支流水';
+  if (route.path.startsWith('/analytics')) return '统计与洞察';
+  if (route.path.startsWith('/accounts')) return '资产与账户';
+  if (route.path.startsWith('/budgets')) return '预算与周期';
+  if (route.path.startsWith('/settings')) return '偏好设置';
+  return 'Zest 轻柚';
+});
+
 const openQuickAddEvent = () => {
   window.dispatchEvent(new CustomEvent('zest:open-quick-add'));
 };
@@ -125,9 +134,11 @@ function handleToggleMask() {
       <header
         class="sticky top-0 z-20 px-4 md:px-6 h-14 flex items-center justify-between gap-3 border-b border-[var(--zest-border)] bg-[var(--zest-surface-glass)] zest-glass-surface zest-shell-topbar"
       >
-        <div class="flex items-center gap-2.5 md:hidden">
+        <div class="flex items-center gap-2.5 md:hidden min-w-0">
           <CommonBrandLogo size="sm" />
-          <span class="text-[15px] font-semibold tracking-tight leading-none">Zest 轻柚</span>
+          <span class="text-[15px] font-semibold tracking-tight leading-none truncate">
+            {{ mobileHeaderTitle }}
+          </span>
         </div>
 
         <div class="hidden md:flex items-center flex-1 max-w-md">
@@ -144,36 +155,47 @@ function handleToggleMask() {
           </button>
         </div>
 
-        <div class="flex items-center gap-1.5 ml-auto">
+        <div class="flex items-center gap-1 ml-auto shrink-0">
           <button
             type="button"
-            class="md:hidden w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)]"
+            class="md:hidden w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)] cursor-pointer"
             aria-label="全局搜索"
+            title="全局搜索"
             @click="openSpotlightEvent"
           >
             <Search class="w-4 h-4" />
           </button>
           <button
             type="button"
-            class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)] cursor-pointer"
-            :aria-label="masked ? '显示金额' : '隐藏金额'"
+            class="h-9 rounded-full flex items-center justify-center gap-1 cursor-pointer transition-colors"
+            :class="
+              masked
+                ? 'px-2.5 bg-[var(--zest-primary-soft)] text-[var(--zest-primary)]'
+                : 'w-9 hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)]'
+            "
+            :aria-label="masked ? '显示金额（当前已隐藏）' : '隐藏金额'"
+            :title="masked ? '点击显示金额' : '隐藏金额'"
             data-testid="privacy-toggle"
             @click="handleToggleMask"
           >
-            <EyeOff v-if="masked" class="w-4 h-4" />
-            <Eye v-else class="w-4 h-4" />
+            <EyeOff v-if="masked" class="w-4 h-4 shrink-0" />
+            <Eye v-else class="w-4 h-4 shrink-0" />
+            <span v-if="masked" class="text-[11px] font-semibold leading-none whitespace-nowrap">
+              已隐藏
+            </span>
           </button>
           <NuxtLink
             to="/settings"
             class="md:hidden w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)]"
             aria-label="设置"
+            title="偏好设置"
           >
             <Settings class="w-4 h-4" />
           </NuxtLink>
         </div>
       </header>
 
-      <main class="flex-1 p-4 md:p-6 pb-28 md:pb-8 max-w-6xl w-full mx-auto">
+      <main class="flex-1 p-3.5 sm:p-4 md:p-6 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-8 max-w-6xl w-full mx-auto">
         <slot />
       </main>
     </div>

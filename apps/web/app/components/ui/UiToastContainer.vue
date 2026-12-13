@@ -6,7 +6,7 @@ const { toasts, dismiss } = useToast();
   <TransitionGroup
     tag="div"
     name="zest-toast"
-    class="fixed z-[70] left-1/2 -translate-x-1/2 bottom-24 md:bottom-6 flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-md pointer-events-none"
+    class="fixed z-[70] left-1/2 -translate-x-1/2 top-[4.25rem] md:top-auto md:bottom-6 flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-md pointer-events-none"
     aria-live="polite"
   >
     <div
