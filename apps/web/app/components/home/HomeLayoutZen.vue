@@ -2,9 +2,6 @@
 import { ArrowRight, Plus } from 'lucide-vue-next';
 import {
   HOME_PERIOD_ORDER,
-  getHomeTxColorClass,
-  getHomeTxSign,
-  getHomeTxTitle,
   type HomeLayoutProps,
   type HomePeriodId,
 } from './types';
@@ -95,11 +92,14 @@ const activePeriod = computed(() => props.summary.periods[props.selectedPeriod])
         "
         @click="emit('select-period', pid)"
       >
-        <div class="text-xs text-[var(--zest-fg-muted)]">{{ summary.periods[pid].label }}</div>
-        <div class="text-lg font-bold text-[var(--zest-expense)] tabular-nums mt-1.5">
-          {{ formatMoney(summary.periods[pid].expense) }}
+        <div class="text-xs text-[var(--zest-fg-muted)] whitespace-nowrap">{{ summary.periods[pid].label }}</div>
+        <div class="mt-1.5 flex items-baseline gap-1">
+          <span class="text-[10px] text-[var(--zest-fg-muted)] shrink-0">支出</span>
+          <span class="text-base sm:text-lg font-bold text-[var(--zest-expense)] tabular-nums truncate">
+            {{ formatMoney(summary.periods[pid].expense) }}
+          </span>
         </div>
-        <div class="text-[11px] text-[var(--zest-fg-muted)] mt-1 tabular-nums">
+        <div class="text-[11px] text-[var(--zest-fg-muted)] mt-1 tabular-nums whitespace-nowrap truncate">
           {{ summary.periods[pid].count }} 笔 · 入 {{ formatMoney(summary.periods[pid].income) }}
         </div>
       </button>
@@ -132,30 +132,13 @@ const activePeriod = computed(() => props.summary.periods[props.selectedPeriod])
         暂无流水记录
       </div>
       <div v-else class="divide-y divide-[var(--zest-border)]">
-        <div
+        <LedgerTransactionRow
           v-for="tx in summary.recentTransactions.slice(0, 6)"
           :key="tx.id"
-          class="py-3 flex items-center justify-between gap-3"
-        >
-          <div class="flex items-center gap-2.5 min-w-0">
-            <UiCategoryIcon
-              :icon="(tx.categoryId && categoryMap[tx.categoryId]?.icon) || 'wallet'"
-              :color="(tx.categoryId && categoryMap[tx.categoryId]?.color) || 'var(--zest-primary)'"
-              size="sm"
-            />
-            <div class="min-w-0">
-              <div class="text-sm font-medium text-[var(--zest-fg)] truncate">
-                {{ getHomeTxTitle(tx, accountMap, categoryMap) }}
-              </div>
-              <div class="text-xs text-[var(--zest-fg-muted)] tabular-nums">
-                {{ tx.bizDate }} · {{ accountMap[tx.accountId]?.name ?? '账户' }}
-              </div>
-            </div>
-          </div>
-          <div class="text-sm font-semibold tabular-nums shrink-0" :class="getHomeTxColorClass(tx)">
-            {{ getHomeTxSign(tx) }}{{ formatMoney(tx.amount) }}
-          </div>
-        </div>
+          :tx="tx"
+          compact
+          show-date
+        />
       </div>
     </section>
 

@@ -100,18 +100,18 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-5">
-    <!-- 顶部欢迎与快速记账（首页聚焦当下工作台，历史月份回看由流水/统计页承担） -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <!-- 顶部欢迎与快速记账（桌面端显示 H1，移动端顶栏已承担标题释放首屏） -->
+    <div class="hidden md:flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">财务总览</h1>
         <p class="text-xs text-[var(--zest-fg-muted)] mt-0.5">
           轻盈记录每一笔收支
-          <span class="hidden md:inline">
+          <span>
             · 按 <kbd class="px-1 py-0.5 rounded bg-[var(--zest-surface-2)]">N</kbd> 快速记账
           </span>
         </p>
       </div>
-      <div class="hidden md:flex items-center gap-2">
+      <div class="flex items-center gap-2">
         <UiButton size="sm" @click="handleQuickAdd('expense')">
           <Plus class="w-4 h-4" />
           <span>记一笔</span>
@@ -123,15 +123,15 @@ onMounted(async () => {
     <NuxtLink
       v-if="summary && summary.pendingRecurringCount > 0"
       to="/budgets"
-      class="flex items-center justify-between p-3.5 zest-card border-amber-500/45 bg-amber-500/10 hover:opacity-95"
+      class="flex items-center justify-between gap-3 p-3.5 zest-card border-amber-500/45 bg-amber-500/10 hover:opacity-95"
     >
-      <div class="flex items-center gap-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+      <div class="flex items-center gap-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300 min-w-0">
         <BellRing class="w-4 h-4 shrink-0" />
-        <span>
+        <span class="leading-snug">
           有 {{ summary.pendingRecurringCount }} 笔周期账单待核对入账（如：{{ summary.pendingRecurring[0]?.ruleName }}）
         </span>
       </div>
-      <span class="text-xs font-bold flex items-center gap-1 text-[var(--zest-primary)]">
+      <span class="text-xs font-bold flex items-center gap-1 text-[var(--zest-primary)] shrink-0 whitespace-nowrap">
         去处理 <ArrowRight class="w-3.5 h-3.5" />
       </span>
     </NuxtLink>

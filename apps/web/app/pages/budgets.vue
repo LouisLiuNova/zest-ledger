@@ -99,11 +99,38 @@ const confirmingExec = ref<RecurringExecution | null>(null);
 const confirmAmountYuan = ref('');
 const confirmNote = ref('');
 
+const FREQUENCY_LABELS: Record<RecurringRule['frequency'], string> = {
+  daily: '每天',
+  weekly: '每周',
+  monthly: '每月',
+  yearly: '每年',
+};
+
+const showAllCategoryBudgets = ref(false);
+
 const topExpenseCategories = computed(() =>
   categories.value
     .filter((c) => !c.isArchived && c.type === 'expense' && !c.parentId)
     .sort((a, b) => a.sortOrder - b.sortOrder),
 );
+
+const prioritizedCategories = computed(() => {
+  const activeIds = new Set(budgetData.value.categories.map((b) => b.categoryId));
+  const active = topExpenseCategories.value.filter(
+    (c) => activeIds.has(c.id) || (catBudgetDrafts[c.id]?.trim() ?? '') !== '',
+  );
+  const rest = topExpenseCategories.value.filter(
+    (c) => !activeIds.has(c.id) && (catBudgetDrafts[c.id]?.trim() ?? '') === '',
+  );
+  return { active, rest };
+});
+
+const visibleCategoryBudgets = computed(() => {
+  if (showAllCategoryBudgets.value || prioritizedCategories.value.active.length === 0) {
+    return topExpenseCategories.value;
+  }
+  return prioritizedCategories.value.active;
+});
 
 async function loadBudgets() {
   const res = await api.get<typeof budgetData.value>('/api/v1/budgets', {
@@ -255,15 +282,16 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4 sm:space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-bold tracking-tight">预算与周期</h1>
+      <h1 class="hidden md:block text-2xl font-bold tracking-tight">预算与周期</h1>
 
       <UiSegmentedControl
         v-model="activeTab"
         :options="tabOptions"
         :full-width="false"
         size="md"
+        class="w-full md:w-auto"
         aria-label="预算与周期切换"
       />
     </div>
@@ -329,32 +357,51 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- 分类预算设置与进度 -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div
-            v-for="cat in topExpenseCategories"
-            :key="cat.id"
-            class="p-3 zest-control bg-[var(--zest-surface)] space-y-2"
-          >
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <div class="flex items-center gap-2 font-semibold">
-                <UiCategoryIcon :icon="cat.icon" :color="cat.color" :name="cat.name" size="xs" />
-                <span>{{ cat.name }}</span>
+        <!-- 分类预算设置与进度（移动端优先展示已设预算/已产生支出分类，其余按需展开） -->
+        <div class="space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div
+              v-for="cat in visibleCategoryBudgets"
+              :key="cat.id"
+              class="p-3 zest-control bg-[var(--zest-surface)] space-y-2"
+            >
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2 font-semibold">
+                  <UiCategoryIcon :icon="cat.icon" :color="cat.color" :name="cat.name" size="xs" />
+                  <span>{{ cat.name }}</span>
+                </div>
+                <span
+                  v-if="budgetData.categories.find((b) => b.categoryId === cat.id)"
+                  class="tabular-nums text-[var(--zest-fg-muted)]"
+                >
+                  已用 {{ displayAmount(budgetData.categories.find((b) => b.categoryId === cat.id)!.spentAmount) }}
+                </span>
               </div>
-              <span
-                v-if="budgetData.categories.find((b) => b.categoryId === cat.id)"
-                class="tabular-nums text-[var(--zest-fg-muted)]"
-              >
-                已用 {{ displayAmount(budgetData.categories.find((b) => b.categoryId === cat.id)!.spentAmount) }}
-              </span>
+              <UiAmountInput
+                v-model="catBudgetDrafts[cat.id]"
+                size="sm"
+                placeholder="分类月预算（元，留空不限）"
+                :title="`${cat.name} · 月度预算`"
+                allow-empty
+              />
             </div>
-            <UiAmountInput
-              v-model="catBudgetDrafts[cat.id]"
-              size="sm"
-              placeholder="分类月预算（元，留空不限）"
-              :title="`${cat.name} · 月度预算`"
-              allow-empty
-            />
+          </div>
+
+          <div
+            v-if="prioritizedCategories.rest.length > 0 && prioritizedCategories.active.length > 0"
+            class="text-center"
+          >
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--zest-surface-2)] text-xs font-medium text-[var(--zest-fg-muted)] hover:text-[var(--zest-fg)] cursor-pointer"
+              @click="showAllCategoryBudgets = !showAllCategoryBudgets"
+            >
+              {{
+                showAllCategoryBudgets
+                  ? '收起未设预算分类'
+                  : `展开其余 ${prioritizedCategories.rest.length} 个未设预算分类`
+              }}
+            </button>
           </div>
         </div>
       </UiCard>
@@ -424,7 +471,7 @@ onMounted(async () => {
                 </span>
               </div>
               <div class="text-xs text-[var(--zest-fg-muted)] tabular-nums">
-                {{ displayAmount(rule.amount) }} · 频率 {{ rule.frequency }} · 下次执行 {{ rule.nextRunDate }}
+                {{ displayAmount(rule.amount) }} · {{ FREQUENCY_LABELS[rule.frequency] ?? rule.frequency }} · 下次执行 {{ rule.nextRunDate }}
               </div>
             </div>
             <div class="flex items-center gap-2">

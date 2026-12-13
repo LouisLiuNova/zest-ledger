@@ -1,10 +1,7 @@
 <script setup lang="ts">
-import { ArrowRight, ChevronDown, ChevronUp, Plus, Sparkles } from 'lucide-vue-next';
+import { ArrowRight, ChevronDown, ChevronRight, ChevronUp, Plus, Sparkles } from 'lucide-vue-next';
 import {
   HOME_PERIOD_ORDER,
-  getHomeTxColorClass,
-  getHomeTxSign,
-  getHomeTxTitle,
   type HomeLayoutProps,
   type HomePeriodId,
 } from './types';
@@ -43,23 +40,26 @@ const budgetPct = computed(() => Math.min(100, Math.round(props.budgetRatio * 10
         "
         @click="emit('select-period', pid)"
       >
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-semibold text-[var(--zest-fg-muted)]">
+        <div class="flex items-center justify-between gap-1.5 min-w-0">
+          <span class="text-xs font-semibold text-[var(--zest-fg-muted)] whitespace-nowrap shrink-0">
             {{ summary.periods[pid].label }}
           </span>
-          <span class="text-[11px] text-[var(--zest-fg-muted)] tabular-nums inline-flex items-center gap-0.5">
-            {{ summary.periods[pid].subLabel }}
-            <ChevronUp v-if="selectedPeriod === pid && detailOpen" class="w-3.5 h-3.5 text-[var(--zest-primary)] hidden md:inline" />
-            <ChevronDown v-else class="w-3.5 h-3.5 opacity-50 group-hover:opacity-100 hidden md:inline" />
+          <span class="text-[10px] sm:text-[11px] text-[var(--zest-fg-muted)] tabular-nums inline-flex items-center gap-0.5 whitespace-nowrap truncate">
+            <span class="truncate">{{ summary.periods[pid].subLabel }}</span>
+            <ChevronUp v-if="selectedPeriod === pid && detailOpen" class="w-3.5 h-3.5 text-[var(--zest-primary)] hidden md:inline shrink-0" />
+            <ChevronDown v-else class="w-3.5 h-3.5 opacity-50 group-hover:opacity-100 hidden md:inline shrink-0" />
           </span>
         </div>
 
         <div class="mt-2">
-          <div class="text-lg md:text-2xl font-bold text-[var(--zest-expense)] tabular-nums leading-tight">
-            {{ formatMoney(summary.periods[pid].expense) }}
+          <div class="flex items-baseline gap-1">
+            <span class="text-[10px] text-[var(--zest-fg-muted)] shrink-0">支出</span>
+            <span class="text-base sm:text-lg md:text-2xl font-bold text-[var(--zest-expense)] tabular-nums leading-tight truncate">
+              {{ formatMoney(summary.periods[pid].expense) }}
+            </span>
           </div>
-          <div class="mt-1.5 flex items-center justify-between gap-2 text-xs text-[var(--zest-fg-muted)]">
-            <span>
+          <div class="mt-1.5 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs text-[var(--zest-fg-muted)]">
+            <span class="whitespace-nowrap truncate">
               收入
               <span
                 class="font-semibold text-[var(--zest-income)] tabular-nums ml-0.5"
@@ -68,7 +68,7 @@ const budgetPct = computed(() => Math.min(100, Math.round(props.budgetRatio * 10
                 {{ formatMoney(summary.periods[pid].income) }}
               </span>
             </span>
-            <span class="tabular-nums">{{ summary.periods[pid].count }} 笔</span>
+            <span class="tabular-nums whitespace-nowrap shrink-0">{{ summary.periods[pid].count }} 笔</span>
           </div>
         </div>
       </button>
@@ -107,14 +107,21 @@ const budgetPct = computed(() => Math.min(100, Math.round(props.budgetRatio * 10
           </NuxtLink>
         </div>
 
-        <div class="pt-3 border-t border-[var(--zest-border)] space-y-2">
-          <div class="flex items-center justify-between text-xs">
-            <span class="font-semibold text-[var(--zest-fg)]">本月预算执行</span>
-            <span class="tabular-nums text-[var(--zest-fg-muted)]">
+        <NuxtLink
+          to="/budgets"
+          class="block pt-3 border-t border-[var(--zest-border)] space-y-2 group/budget"
+          data-testid="home-budget-entry"
+        >
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-[var(--zest-fg)] inline-flex items-center gap-1">
+              <span>本月预算执行</span>
+              <ChevronRight class="w-3.5 h-3.5 text-[var(--zest-primary)] opacity-75 group-hover/budget:translate-x-0.5 transition-transform" />
+            </span>
+            <span class="tabular-nums text-[var(--zest-fg-muted)] text-right">
               <template v-if="summary.budget.totalBudget != null">
                 {{ formatMoney(summary.budget.totalSpent) }} / {{ formatMoney(summary.budget.totalBudget) }} ({{ budgetPct }}%)
               </template>
-              <template v-else>未设置月度总预算</template>
+              <template v-else>去设置月度预算</template>
             </span>
           </div>
           <div v-if="summary.budget.totalBudget != null" class="h-2 rounded-full bg-[var(--zest-surface-2)] overflow-hidden">
@@ -124,7 +131,7 @@ const budgetPct = computed(() => Math.min(100, Math.round(props.budgetRatio * 10
               :style="{ width: `${Math.max(3, budgetPct)}%` }"
             />
           </div>
-        </div>
+        </NuxtLink>
 
         <div class="pt-3 border-t border-[var(--zest-border)] space-y-2.5">
           <div class="flex items-center justify-between">
@@ -207,30 +214,13 @@ const budgetPct = computed(() => Math.min(100, Math.round(props.budgetRatio * 10
           暂无最近流水，点击上方「记一笔」开始记账
         </div>
         <div v-else class="divide-y divide-[var(--zest-border)]">
-          <div
+          <LedgerTransactionRow
             v-for="tx in summary.recentTransactions.slice(0, 7)"
             :key="tx.id"
-            class="py-2.5 flex items-center justify-between gap-3"
-          >
-            <div class="flex items-center gap-2.5 min-w-0">
-              <UiCategoryIcon
-                :icon="(tx.categoryId && categoryMap[tx.categoryId]?.icon) || 'wallet'"
-                :color="(tx.categoryId && categoryMap[tx.categoryId]?.color) || 'var(--zest-primary)'"
-                size="sm"
-              />
-              <div class="min-w-0">
-                <div class="text-sm font-medium text-[var(--zest-fg)] truncate">
-                  {{ getHomeTxTitle(tx, accountMap, categoryMap) }}
-                </div>
-                <div class="text-xs text-[var(--zest-fg-muted)] tabular-nums">
-                  {{ tx.bizDate }} · {{ accountMap[tx.accountId]?.name ?? '账户' }}
-                </div>
-              </div>
-            </div>
-            <div class="text-sm font-semibold tabular-nums shrink-0" :class="getHomeTxColorClass(tx)">
-              {{ getHomeTxSign(tx) }}{{ formatMoney(tx.amount) }}
-            </div>
-          </div>
+            :tx="tx"
+            compact
+            show-date
+          />
         </div>
       </section>
     </div>

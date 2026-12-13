@@ -21,10 +21,19 @@ const results = ref<
   }>
 >([]);
 
+const isCompact = ref(false);
+
+function updateViewport() {
+  if (!import.meta.client) return;
+  isCompact.value = window.innerWidth < 768;
+}
+
+const dialogTitle = computed(() => (isCompact.value ? '全局检索' : '全局检索 (⌘K)'));
+
 const quickPages = [
   { to: '/', label: '总览工作台' },
   { to: '/transactions', label: '流水明细' },
-  { to: '/analytics', label: '消费统计 (9 大视图)' },
+  { to: '/analytics', label: '统计与洞察' },
   { to: '/accounts', label: '资产与账户' },
   { to: '/budgets', label: '预算与周期记账' },
   { to: '/settings', label: '主题与设置' },
@@ -87,10 +96,13 @@ function onKeyDown(e: KeyboardEvent) {
 }
 
 onMounted(() => {
+  updateViewport();
+  window.addEventListener('resize', updateViewport, { passive: true });
   const onOpen = () => void openSpotlight();
   window.addEventListener('zest:open-spotlight', onOpen);
   window.addEventListener('keydown', onKeyDown);
   onUnmounted(() => {
+    window.removeEventListener('resize', updateViewport);
     window.removeEventListener('zest:open-spotlight', onOpen);
     window.removeEventListener('keydown', onKeyDown);
   });
@@ -98,7 +110,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <UiDialog v-model:open="open" title="全局检索 (⌘K)" description="快速搜索交易备注、金额、标签或直达页面">
+  <UiDialog v-model:open="open" :title="dialogTitle" description="快速搜索交易备注、金额、标签或直达页面">
     <div class="space-y-4">
       <div class="relative">
         <Search class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--zest-fg-muted)]" />

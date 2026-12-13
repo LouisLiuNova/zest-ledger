@@ -104,6 +104,18 @@ export function getHomeTxTitle(
   return (tx.categoryId && categoryMap[tx.categoryId]?.name) || '未分类';
 }
 
+export function getHomeTxSubtitle(
+  tx: HomePeriodTx,
+  accountMap: Record<string, { id: string; name: string }>,
+): string {
+  const src = accountMap[tx.accountId]?.name ?? '账户';
+  if (tx.type === 'transfer') {
+    const dst = tx.targetAccountId ? accountMap[tx.targetAccountId]?.name ?? '目标账户' : '目标账户';
+    return `${tx.bizDate} · ${src} → ${dst}`;
+  }
+  return `${tx.bizDate} · ${src}`;
+}
+
 export function getHomeTxColorClass(tx: HomePeriodTx): string {
   if (tx.type === 'expense') return 'text-[var(--zest-expense)]';
   if (tx.type === 'income') return 'text-[var(--zest-income)]';

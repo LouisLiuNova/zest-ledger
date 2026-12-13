@@ -2,9 +2,6 @@
 import { ArrowRight, Plus, Sparkles } from 'lucide-vue-next';
 import {
   HOME_PERIOD_ORDER,
-  getHomeTxColorClass,
-  getHomeTxSign,
-  getHomeTxTitle,
   type HomeLayoutProps,
   type HomePeriodId,
 } from './types';
@@ -64,18 +61,18 @@ const transactionsLink = computed(
           @click="emit('select-period', pid)"
         >
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-[var(--zest-fg)]">
+            <span class="text-xs font-bold text-[var(--zest-fg)] whitespace-nowrap">
               {{ summary.periods[pid].label }}
             </span>
-            <span class="text-[11px] text-[var(--zest-fg-muted)] tabular-nums">
+            <span class="text-[11px] text-[var(--zest-fg-muted)] tabular-nums whitespace-nowrap">
               {{ summary.periods[pid].count }} 笔
             </span>
           </div>
           <div class="mt-1.5 flex items-baseline justify-between gap-2">
-            <span class="text-base lg:text-lg font-bold text-[var(--zest-expense)] tabular-nums">
-              {{ formatMoney(summary.periods[pid].expense) }}
+            <span class="text-sm sm:text-base lg:text-lg font-bold text-[var(--zest-expense)] tabular-nums">
+              <span class="text-[10px] font-normal text-[var(--zest-fg-muted)] mr-0.5">支</span>{{ formatMoney(summary.periods[pid].expense) }}
             </span>
-            <span class="text-[11px] text-[var(--zest-fg-muted)] tabular-nums">
+            <span class="text-[11px] text-[var(--zest-fg-muted)] tabular-nums whitespace-nowrap">
               入
               <span
                 class="text-[var(--zest-income)] font-semibold"
@@ -204,30 +201,13 @@ const transactionsLink = computed(
           该周期暂无流水记录
         </div>
         <div v-else class="divide-y divide-[var(--zest-border)]">
-          <div
+          <LedgerTransactionRow
             v-for="tx in activePeriod.recentTransactions"
             :key="tx.id"
-            class="py-2.5 flex items-center justify-between gap-3"
-          >
-            <div class="flex items-center gap-2.5 min-w-0">
-              <UiCategoryIcon
-                :icon="(tx.categoryId && categoryMap[tx.categoryId]?.icon) || 'wallet'"
-                :color="(tx.categoryId && categoryMap[tx.categoryId]?.color) || 'var(--zest-primary)'"
-                size="sm"
-              />
-              <div class="min-w-0">
-                <div class="text-sm font-medium text-[var(--zest-fg)] truncate">
-                  {{ getHomeTxTitle(tx, accountMap, categoryMap) }}
-                </div>
-                <div class="text-xs text-[var(--zest-fg-muted)] tabular-nums">
-                  {{ tx.bizDate }} · {{ accountMap[tx.accountId]?.name ?? '账户' }}
-                </div>
-              </div>
-            </div>
-            <div class="text-sm font-semibold tabular-nums shrink-0" :class="getHomeTxColorClass(tx)">
-              {{ getHomeTxSign(tx) }}{{ formatMoney(tx.amount) }}
-            </div>
-          </div>
+            :tx="tx"
+            compact
+            show-date
+          />
         </div>
       </div>
     </section>

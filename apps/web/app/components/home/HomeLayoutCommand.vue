@@ -2,9 +2,6 @@
 import { ArrowRight, ArrowRightLeft, BarChart3, Plus, TrendingUp } from 'lucide-vue-next';
 import {
   HOME_PERIOD_ORDER,
-  getHomeTxColorClass,
-  getHomeTxSign,
-  getHomeTxTitle,
   type HomeLayoutProps,
   type HomePeriodId,
 } from './types';
@@ -73,15 +70,18 @@ function expenseShare(pid: HomePeriodId): number {
         "
         @click="emit('select-period', pid)"
       >
-        <div class="flex items-center justify-between text-xs">
-          <span class="font-bold text-[var(--zest-fg)]">{{ summary.periods[pid].label }}</span>
-          <span class="text-[11px] text-[var(--zest-fg-muted)] tabular-nums">
+        <div class="flex items-center justify-between text-xs gap-2">
+          <span class="font-bold text-[var(--zest-fg)] whitespace-nowrap">{{ summary.periods[pid].label }}</span>
+          <span class="text-[11px] text-[var(--zest-fg-muted)] tabular-nums whitespace-nowrap truncate">
             {{ summary.periods[pid].subLabel }}
           </span>
         </div>
 
-        <div class="text-xl font-bold text-[var(--zest-expense)] tabular-nums mt-2">
-          {{ formatMoney(summary.periods[pid].expense) }}
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span class="text-[11px] text-[var(--zest-fg-muted)] shrink-0">支出</span>
+          <span class="text-xl font-bold text-[var(--zest-expense)] tabular-nums">
+            {{ formatMoney(summary.periods[pid].expense) }}
+          </span>
         </div>
 
         <div class="mt-2 h-1.5 rounded-full bg-[var(--zest-surface-2)] overflow-hidden">
@@ -92,7 +92,7 @@ function expenseShare(pid: HomePeriodId): number {
         </div>
 
         <div class="mt-2 flex items-center justify-between text-[11px] text-[var(--zest-fg-muted)]">
-          <span>
+          <span class="whitespace-nowrap">
             入
             <span
               class="text-[var(--zest-income)] font-semibold tabular-nums"
@@ -101,7 +101,7 @@ function expenseShare(pid: HomePeriodId): number {
               {{ formatMoney(summary.periods[pid].income) }}
             </span>
           </span>
-          <span class="tabular-nums">{{ summary.periods[pid].count }} 笔</span>
+          <span class="tabular-nums whitespace-nowrap">{{ summary.periods[pid].count }} 笔</span>
         </div>
       </button>
     </div>
@@ -181,28 +181,13 @@ function expenseShare(pid: HomePeriodId): number {
         暂无流水记录
       </div>
       <div v-else class="divide-y divide-[var(--zest-border)]">
-        <div
+        <LedgerTransactionRow
           v-for="tx in summary.recentTransactions.slice(0, 6)"
           :key="tx.id"
-          class="py-2 flex items-center justify-between gap-3 text-xs"
-        >
-          <div class="flex items-center gap-2.5 min-w-0">
-            <UiCategoryIcon
-              :icon="(tx.categoryId && categoryMap[tx.categoryId]?.icon) || 'wallet'"
-              :color="(tx.categoryId && categoryMap[tx.categoryId]?.color) || 'var(--zest-primary)'"
-              size="sm"
-            />
-            <span class="font-medium text-[var(--zest-fg)] truncate">
-              {{ getHomeTxTitle(tx, accountMap, categoryMap) }}
-            </span>
-            <span class="text-[var(--zest-fg-muted)] hidden sm:inline tabular-nums">
-              {{ tx.bizDate }} · {{ accountMap[tx.accountId]?.name ?? '账户' }}
-            </span>
-          </div>
-          <span class="font-semibold tabular-nums shrink-0" :class="getHomeTxColorClass(tx)">
-            {{ getHomeTxSign(tx) }}{{ formatMoney(tx.amount) }}
-          </span>
-        </div>
+          :tx="tx"
+          compact
+          show-date
+        />
       </div>
     </section>
 

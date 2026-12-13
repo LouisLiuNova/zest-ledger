@@ -8,13 +8,7 @@ import {
   DialogTitle,
 } from 'reka-ui';
 import { ArrowRight, Plus, X } from 'lucide-vue-next';
-import {
-  getHomeTxColorClass,
-  getHomeTxSign,
-  getHomeTxTitle,
-  type HomePeriodSummary,
-  type HomePeriodTx,
-} from './types';
+import type { HomePeriodSummary } from './types';
 
 const props = defineProps<{
   period: HomePeriodSummary;
@@ -31,16 +25,19 @@ const emit = defineEmits<{
   'quick-add': [type: 'expense' | 'income' | 'transfer'];
 }>();
 
-function txTitle(tx: HomePeriodTx): string {
-  return getHomeTxTitle(tx, props.accountMap, props.categoryMap);
-}
-
-const txColorClass = getHomeTxColorClass;
-const txSign = getHomeTxSign;
-
 const transactionsLink = computed(
   () => `/transactions?startDate=${props.period.startDate}&endDate=${props.period.endDate}`,
 );
+
+function buildCategoryLink(categoryId: string) {
+  const query: Record<string, string> = {
+    startDate: props.period.startDate,
+    endDate: props.period.endDate,
+    type: 'expense',
+  };
+  if (categoryId && categoryId !== 'uncategorized') query.categoryId = categoryId;
+  return { path: '/transactions', query };
+}
 </script>
 
 <template>
@@ -112,11 +109,12 @@ const transactionsLink = computed(
         <div v-if="period.topCategories.length === 0" class="text-xs text-[var(--zest-fg-muted)] py-3">
           该周期暂无支出分类记录
         </div>
-        <div v-else class="space-y-2">
-          <div
+        <div v-else class="space-y-1.5">
+          <NuxtLink
             v-for="cat in period.topCategories"
             :key="cat.categoryId"
-            class="space-y-1"
+            :to="buildCategoryLink(cat.categoryId)"
+            class="block p-1.5 -mx-1.5 rounded-[10px] hover:bg-[var(--zest-surface-2)]/70 transition-colors space-y-1"
           >
             <div class="flex items-center justify-between text-xs">
               <span class="flex items-center gap-1.5 text-[var(--zest-fg)] font-medium">
@@ -139,7 +137,7 @@ const transactionsLink = computed(
                 }"
               />
             </div>
-          </div>
+          </NuxtLink>
         </div>
       </div>
 
@@ -149,93 +147,88 @@ const transactionsLink = computed(
           该周期暂无流水记录
         </div>
         <div v-else class="divide-y divide-[var(--zest-border)]">
-          <div
+          <LedgerTransactionRow
             v-for="tx in period.recentTransactions"
             :key="tx.id"
-            class="py-2 flex items-center justify-between gap-3 text-xs"
-          >
-            <div class="flex items-center gap-2 min-w-0">
-              <UiCategoryIcon
-                :icon="(tx.categoryId && categoryMap[tx.categoryId]?.icon) || 'wallet'"
-                :color="(tx.categoryId && categoryMap[tx.categoryId]?.color) || 'var(--zest-primary)'"
-                size="sm"
-              />
-              <div class="min-w-0">
-                <div class="font-medium text-[var(--zest-fg)] truncate">{{ txTitle(tx) }}</div>
-                <div class="text-[11px] text-[var(--zest-fg-muted)] tabular-nums">
-                  {{ tx.bizDate }} · {{ accountMap[tx.accountId]?.name ?? '账户' }}
-                </div>
-              </div>
-            </div>
-            <div class="font-semibold tabular-nums shrink-0" :class="txColorClass(tx)">
-              {{ txSign(tx) }}{{ formatMoney(tx.amount) }}
-            </div>
-          </div>
+            :tx="tx"
+            compact
+            show-date
+          />
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 移动端 PWA Bottom Sheet 抽屉 -->
+  <!-- 移动端 PWA Bottom Sheet 抽屉（三段固定头尾，底部双按钮始终可见） -->
   <DialogRoot v-else v-model:open="sheetOpen">
     <DialogPortal>
       <DialogOverlay
         class="fixed inset-0 z-50 bg-black/55 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-200"
       />
       <DialogContent
-        class="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-[20px] bg-[var(--zest-surface-sheet)] zest-sheet-glass border-t border-[var(--zest-border)] p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom duration-200"
+        class="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] flex flex-col overflow-hidden rounded-t-[20px] bg-[var(--zest-surface-sheet)] zest-sheet-glass border-t border-[var(--zest-border)] shadow-2xl focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom duration-200"
         data-testid="home-period-detail-sheet"
       >
-        <div class="w-10 h-1 rounded-full bg-[var(--zest-border)] mx-auto mb-3" />
+        <!-- 固定头部 + 3 项汇总 -->
+        <div class="shrink-0 px-4 pt-3 pb-3 border-b border-[var(--zest-border)]/70">
+          <div class="w-10 h-1 rounded-full bg-[var(--zest-border)] mx-auto mb-2.5" />
 
-        <div class="flex items-start justify-between gap-3 mb-3">
-          <div>
-            <DialogTitle class="text-base font-bold text-[var(--zest-fg)]">
-              {{ period.label }}收支明细
-            </DialogTitle>
-            <DialogDescription class="text-xs text-[var(--zest-fg-muted)] mt-0.5 tabular-nums">
-              {{ period.subLabel }} · 共 {{ period.count }} 笔
-            </DialogDescription>
+          <div class="flex items-start justify-between gap-3 mb-3">
+            <div>
+              <DialogTitle class="text-base font-bold text-[var(--zest-fg)]">
+                {{ period.label }}收支明细
+              </DialogTitle>
+              <DialogDescription class="text-xs text-[var(--zest-fg-muted)] mt-0.5 tabular-nums">
+                {{ period.subLabel }} · 共 {{ period.count }} 笔
+              </DialogDescription>
+            </div>
+            <button
+              type="button"
+              class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)] cursor-pointer"
+              aria-label="关闭详情抽屉"
+              @click="sheetOpen = false"
+            >
+              <X class="w-4 h-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)] cursor-pointer"
-            aria-label="关闭详情抽屉"
-            @click="sheetOpen = false"
-          >
-            <X class="w-4 h-4" />
-          </button>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div class="p-2.5 rounded-[var(--zest-radius-sm)] bg-[var(--zest-surface-2)]">
+              <div class="text-[11px] text-[var(--zest-fg-muted)]">支出</div>
+              <div class="text-sm font-bold text-[var(--zest-expense)] tabular-nums mt-0.5">
+                {{ formatMoney(period.expense) }}
+              </div>
+            </div>
+            <div class="p-2.5 rounded-[var(--zest-radius-sm)] bg-[var(--zest-surface-2)]">
+              <div class="text-[11px] text-[var(--zest-fg-muted)]">收入</div>
+              <div class="text-sm font-bold text-[var(--zest-income)] tabular-nums mt-0.5">
+                {{ formatMoney(period.income) }}
+              </div>
+            </div>
+            <div class="p-2.5 rounded-[var(--zest-radius-sm)] bg-[var(--zest-surface-2)]">
+              <div class="text-[11px] text-[var(--zest-fg-muted)]">结余</div>
+              <div class="text-sm font-bold text-[var(--zest-fg)] tabular-nums mt-0.5">
+                {{ formatMoney(period.net) }}
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-2 mb-4">
-          <div class="p-2.5 rounded-[var(--zest-radius-sm)] bg-[var(--zest-surface-2)]">
-            <div class="text-[11px] text-[var(--zest-fg-muted)]">支出</div>
-            <div class="text-sm font-bold text-[var(--zest-expense)] tabular-nums mt-0.5">
-              {{ formatMoney(period.expense) }}
-            </div>
-          </div>
-          <div class="p-2.5 rounded-[var(--zest-radius-sm)] bg-[var(--zest-surface-2)]">
-            <div class="text-[11px] text-[var(--zest-fg-muted)]">收入</div>
-            <div class="text-sm font-bold text-[var(--zest-income)] tabular-nums mt-0.5">
-              {{ formatMoney(period.income) }}
-            </div>
-          </div>
-          <div class="p-2.5 rounded-[var(--zest-radius-sm)] bg-[var(--zest-surface-2)]">
-            <div class="text-[11px] text-[var(--zest-fg-muted)]">结余</div>
-            <div class="text-sm font-bold text-[var(--zest-fg)] tabular-nums mt-0.5">
-              {{ formatMoney(period.net) }}
-            </div>
-          </div>
-        </div>
-
-        <div class="space-y-4">
+        <!-- 中间滚动内容：分类 + 最新流水 -->
+        <div class="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-4">
           <div>
             <div class="text-xs font-semibold text-[var(--zest-fg-muted)] mb-2">主要支出分类</div>
             <div v-if="period.topCategories.length === 0" class="text-xs text-[var(--zest-fg-muted)]">
               暂无支出分类
             </div>
-            <div v-else class="space-y-2">
-              <div v-for="cat in period.topCategories" :key="cat.categoryId" class="space-y-1">
+            <div v-else class="space-y-1.5">
+              <NuxtLink
+                v-for="cat in period.topCategories"
+                :key="cat.categoryId"
+                :to="buildCategoryLink(cat.categoryId)"
+                class="block p-1.5 -mx-1.5 rounded-[10px] hover:bg-[var(--zest-surface-2)]/70 transition-colors space-y-1"
+                @click="sheetOpen = false"
+              >
                 <div class="flex items-center justify-between text-xs">
                   <span class="flex items-center gap-1.5 text-[var(--zest-fg)] font-medium">
                     <UiCategoryIcon :icon="cat.icon" :color="cat.color" size="sm" />
@@ -254,52 +247,48 @@ const transactionsLink = computed(
                     }"
                   />
                 </div>
-              </div>
+              </NuxtLink>
             </div>
           </div>
 
           <div>
-            <div class="text-xs font-semibold text-[var(--zest-fg-muted)] mb-2">最新流水</div>
+            <div class="text-xs font-semibold text-[var(--zest-fg-muted)] mb-1.5">最新流水（点击编辑）</div>
             <div v-if="period.recentTransactions.length === 0" class="text-xs text-[var(--zest-fg-muted)]">
               暂无流水记录
             </div>
             <div v-else class="divide-y divide-[var(--zest-border)]">
-              <div
+              <LedgerTransactionRow
                 v-for="tx in period.recentTransactions"
                 :key="tx.id"
-                class="py-2 flex items-center justify-between gap-2 text-xs"
-              >
-                <div class="min-w-0">
-                  <div class="font-medium text-[var(--zest-fg)] truncate">{{ txTitle(tx) }}</div>
-                  <div class="text-[11px] text-[var(--zest-fg-muted)] tabular-nums">
-                    {{ tx.bizDate }} · {{ accountMap[tx.accountId]?.name ?? '账户' }}
-                  </div>
-                </div>
-                <div class="font-semibold tabular-nums shrink-0" :class="txColorClass(tx)">
-                  {{ txSign(tx) }}{{ formatMoney(tx.amount) }}
-                </div>
-              </div>
+                :tx="tx"
+                compact
+                show-date
+                @select="sheetOpen = false"
+              />
             </div>
           </div>
+        </div>
 
-          <div class="grid grid-cols-2 gap-2 pt-2">
-            <button
-              type="button"
-              class="min-h-[44px] zest-btn-primary text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              @click="sheetOpen = false; emit('quick-add', 'expense')"
-            >
-              <Plus class="w-4 h-4" />
-              记一笔
-            </button>
-            <NuxtLink
-              :to="transactionsLink"
-              class="min-h-[44px] zest-control bg-[var(--zest-surface-2)] text-[var(--zest-fg)] text-sm font-medium inline-flex items-center justify-center gap-1 hover:border-[var(--zest-primary)]/50 transition-colors"
-              @click="sheetOpen = false"
-            >
-              查看全部流水
-              <ArrowRight class="w-4 h-4" />
-            </NuxtLink>
-          </div>
+        <!-- 固定底部操作栏 -->
+        <div
+          class="shrink-0 px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-[var(--zest-border)]/70 bg-[var(--zest-surface-sheet)] grid grid-cols-2 gap-2"
+        >
+          <button
+            type="button"
+            class="min-h-[44px] zest-btn-primary text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            @click="sheetOpen = false; emit('quick-add', 'expense')"
+          >
+            <Plus class="w-4 h-4" />
+            记一笔
+          </button>
+          <NuxtLink
+            :to="transactionsLink"
+            class="min-h-[44px] zest-control bg-[var(--zest-surface-2)] text-[var(--zest-fg)] text-sm font-medium inline-flex items-center justify-center gap-1 hover:border-[var(--zest-primary)]/50 transition-colors"
+            @click="sheetOpen = false"
+          >
+            查看全部流水
+            <ArrowRight class="w-4 h-4" />
+          </NuxtLink>
         </div>
       </DialogContent>
     </DialogPortal>

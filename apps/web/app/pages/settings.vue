@@ -197,11 +197,10 @@ async function handleChangePassword() {
     <!-- ==================== 移动端 PWA：原生分组设置列表 + 二级详情视图 ==================== -->
     <template v-if="isMobile">
       <!-- 移动端一级设置清单 -->
-      <div v-if="!mobileHasSection" class="space-y-5" data-testid="settings-mobile-index">
-        <div>
-          <h1 class="text-2xl font-bold tracking-tight">偏好设置</h1>
-          <p class="text-xs text-[var(--zest-fg-muted)] mt-0.5">管理你的账本配置、外观主题与安全选项</p>
-        </div>
+      <div v-if="!mobileHasSection" class="space-y-4" data-testid="settings-mobile-index">
+        <p class="text-xs text-[var(--zest-fg-muted)] px-1">
+          管理账本配置、外观主题与安全选项
+        </p>
 
         <!-- 分组 1：个性化 -->
         <section class="space-y-2">

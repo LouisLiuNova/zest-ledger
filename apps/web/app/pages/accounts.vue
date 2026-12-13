@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowLeftRight,
   BarChart3,
+  ChevronRight,
   CreditCard,
   Landmark,
   Pencil,
@@ -236,12 +237,12 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
+  <div class="space-y-4 sm:space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <div class="hidden md:block">
         <h1 class="text-2xl font-bold tracking-tight">资产与账户</h1>
       </div>
-      <div class="flex flex-wrap items-center gap-2.5">
+      <div class="flex flex-wrap items-center gap-2.5 ml-auto md:ml-0">
         <NuxtLink
           to="/analytics?tab=assets"
           class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-[var(--zest-surface-2)] text-xs font-medium text-[var(--zest-fg-muted)] hover:text-[var(--zest-primary)] transition-colors"
@@ -260,51 +261,59 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
       </div>
     </div>
 
-    <!-- 净资产汇总 Bento 卡 -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <UiCard glass>
-        <div class="text-xs text-[var(--zest-fg-muted)]">净资产</div>
-        <div class="text-2xl md:text-3xl font-extrabold tabular-nums mt-1" data-testid="net-worth-value">
+    <!-- 净资产汇总 Bento 卡（移动端 1+2 紧凑布局，释放首屏空间） -->
+    <div class="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4">
+      <UiCard glass class="col-span-2 md:col-span-1 !p-3.5 sm:!p-5">
+        <div class="flex items-baseline justify-between gap-2">
+          <div class="text-xs text-[var(--zest-fg-muted)]">净资产</div>
+          <div class="text-[11px] text-[var(--zest-fg-muted)] hidden sm:block">
+            仅计入勾选净资产的账户
+          </div>
+        </div>
+        <div class="text-2xl md:text-3xl font-extrabold tabular-nums mt-0.5 sm:mt-1" data-testid="net-worth-value">
           {{ displayAmount(accountSummary.netWorth) }}
         </div>
-        <div class="text-[11px] text-[var(--zest-fg-muted)] mt-2">
-          总资产减去总负债（仅计入勾选净资产的账户）
-        </div>
       </UiCard>
-      <UiCard glass>
+      <UiCard glass class="!p-3.5 sm:!p-5">
         <div class="text-xs text-[var(--zest-fg-muted)]">总资产</div>
-        <div class="text-2xl font-bold tabular-nums mt-1 text-emerald-600 dark:text-emerald-400">
+        <div class="text-lg sm:text-2xl font-bold tabular-nums mt-0.5 sm:mt-1 text-emerald-600 dark:text-emerald-400">
           {{ displayAmount(accountSummary.totalAssets) }}
         </div>
       </UiCard>
-      <UiCard glass>
+      <UiCard glass class="!p-3.5 sm:!p-5">
         <div class="text-xs text-[var(--zest-fg-muted)]">总负债</div>
-        <div class="text-2xl font-bold tabular-nums mt-1 text-rose-600 dark:text-rose-400">
+        <div class="text-lg sm:text-2xl font-bold tabular-nums mt-0.5 sm:mt-1 text-rose-600 dark:text-rose-400">
           {{ displayAmount(accountSummary.totalLiabilities) }}
         </div>
       </UiCard>
     </div>
 
-    <!-- 果味通透主题下的 Apple Wallet 叠卡展示 -->
+    <!-- 果味通透主题下的 Apple Wallet 叠卡展示（点击查看该账户流水） -->
     <div v-if="themeStyle === 'glass' && accounts.length > 0" class="space-y-2">
       <div class="text-xs font-semibold text-[var(--zest-fg-muted)] px-1">Wallet 资产卡包</div>
       <div class="flex gap-3 overflow-x-auto pb-2 snap-x">
-        <div
+        <NuxtLink
           v-for="acc in accounts.filter((a) => !a.isArchived)"
           :key="`wallet-${acc.id}`"
-          class="min-w-[230px] snap-start rounded-[20px] p-4 text-white shadow-lg flex flex-col justify-between h-32 shrink-0"
+          :to="`/transactions?accountId=${acc.id}`"
+          class="min-w-[220px] snap-start rounded-[20px] p-4 text-white shadow-lg flex flex-col justify-between h-28 sm:h-32 shrink-0 hover:opacity-95 transition-opacity"
           :style="{ background: acc.cardGradient }"
         >
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-bold">{{ acc.name }}</span>
-            <span class="text-[11px] px-2 py-0.5 rounded-full bg-white/20">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-bold truncate">{{ acc.name }}</span>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-white/20 shrink-0">
               {{ TYPE_LABELS[acc.accountType] || acc.accountType }}
             </span>
           </div>
-          <div class="text-xl font-extrabold tabular-nums">
-            {{ displayAmount(acc.currentBalance) }}
+          <div class="flex items-end justify-between gap-2">
+            <span class="text-xl font-extrabold tabular-nums">
+              {{ displayAmount(acc.currentBalance) }}
+            </span>
+            <span class="text-[11px] opacity-85 inline-flex items-center gap-0.5 whitespace-nowrap">
+              流水 <ChevronRight class="w-3 h-3" />
+            </span>
           </div>
-        </div>
+        </NuxtLink>
       </div>
     </div>
 
@@ -342,7 +351,11 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
             class="flex flex-col justify-between gap-3"
             :class="acc.isArchived ? 'opacity-60' : ''"
           >
-            <div class="flex items-start justify-between gap-3">
+            <NuxtLink
+              :to="`/transactions?accountId=${acc.id}`"
+              class="flex items-start justify-between gap-3 rounded-[10px] -m-1.5 p-1.5 hover:bg-[var(--zest-surface-2)]/55 transition-colors"
+              :aria-label="`查看 ${acc.name} 流水`"
+            >
               <div class="flex items-center gap-3 min-w-0">
                 <div
                   class="w-10 h-10 rounded-[14px] flex items-center justify-center text-white shrink-0"
@@ -354,17 +367,20 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
                 </div>
                 <div class="min-w-0">
                   <div class="font-bold text-sm truncate flex items-center gap-1.5">
-                    <span>{{ acc.name }}</span>
+                    <span class="truncate">{{ acc.name }}</span>
                     <span
                       v-if="acc.isArchived"
-                      class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)]"
+                      class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)] shrink-0"
                     >
                       已归档
                     </span>
                   </div>
-                  <div class="text-xs text-[var(--zest-fg-muted)]">
-                    {{ TYPE_LABELS[acc.accountType] || acc.accountType }}
+                  <div class="text-xs text-[var(--zest-fg-muted)] flex items-center gap-1">
+                    <span>{{ TYPE_LABELS[acc.accountType] || acc.accountType }}</span>
                     <span v-if="!acc.includeInNetWorth"> · 不计入净资产</span>
+                    <span class="text-[var(--zest-primary)] inline-flex items-center gap-0.5 ml-1">
+                      · 流水 <ChevronRight class="w-3 h-3" />
+                    </span>
                   </div>
                 </div>
               </div>
@@ -380,17 +396,17 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
                   可用 {{ displayAmount(acc.creditLimit + acc.currentBalance) }}
                 </div>
               </div>
-            </div>
+            </NuxtLink>
 
             <!-- 信用卡辅助信息 + 一键还款入口 -->
             <div
               v-if="acc.accountType === 'credit'"
               class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)] text-xs"
             >
-              <div class="text-[var(--zest-fg-muted)] flex items-center gap-3">
-                <span v-if="acc.statementDay">账单日 每月 {{ acc.statementDay }} 日</span>
-                <span v-if="acc.dueDay">还款日 每月 {{ acc.dueDay }} 日</span>
-                <span v-if="acc.creditLimit" class="tabular-nums">
+              <div class="text-[var(--zest-fg-muted)] flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span v-if="acc.statementDay" class="whitespace-nowrap">账单日 每月 {{ acc.statementDay }} 日</span>
+                <span v-if="acc.dueDay" class="whitespace-nowrap">还款日 每月 {{ acc.dueDay }} 日</span>
+                <span v-if="acc.creditLimit" class="tabular-nums whitespace-nowrap">
                   总额度 {{ displayAmount(acc.creditLimit) }}
                 </span>
               </div>
