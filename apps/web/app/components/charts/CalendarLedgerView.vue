@@ -13,6 +13,8 @@ import {
   CalendarRoot,
 } from 'reka-ui';
 
+import type { EditableTransaction } from '~/composables/useTransactionActions';
+
 const props = defineProps<{
   month: string;
   accountId?: string;
@@ -20,7 +22,7 @@ const props = defineProps<{
 
 const api = useApiClient();
 const { masked, displayAmount } = usePrivacyMask();
-const { categories, accounts } = useLedgerData();
+const dayDetailRef = ref<HTMLElement | null>(null);
 
 const calendarData = ref<{
   month: string;
@@ -31,16 +33,7 @@ const calendarData = ref<{
 } | null>(null);
 
 const selectedDate = ref<string>('');
-const dayTransactions = ref<
-  Array<{
-    id: string;
-    type: string;
-    amount: number;
-    accountId: string;
-    categoryId: string | null;
-    note: string;
-  }>
->([]);
+const dayTransactions = ref<EditableTransaction[]>([]);
 const loadingDay = ref(false);
 
 const dayStatMap = computed(() => {
@@ -93,7 +86,7 @@ const calendarModel = computed<DateValue | undefined>({
   },
   set: (val) => {
     if (val) {
-      void selectDay(val.toString());
+      void selectDay(val.toString(), true);
     }
   },
 });
@@ -109,15 +102,15 @@ async function loadCalendar() {
     selectedDate.value = firstNonEmpty;
   }
   if (selectedDate.value) {
-    await selectDay(selectedDate.value);
+    await selectDay(selectedDate.value, false);
   }
 }
 
-async function selectDay(bizDate: string) {
+async function selectDay(bizDate: string, userInitiated = false) {
   selectedDate.value = bizDate;
   loadingDay.value = true;
   try {
-    const res = await api.get<{ items: typeof dayTransactions.value }>('/api/v1/transactions', {
+    const res = await api.get<{ items: EditableTransaction[] }>('/api/v1/transactions', {
       startDate: bizDate,
       endDate: bizDate,
       accountId: props.accountId || undefined,
@@ -126,27 +119,22 @@ async function selectDay(bizDate: string) {
     dayTransactions.value = res.items;
   } finally {
     loadingDay.value = false;
+    if (userInitiated && import.meta.client && window.innerWidth < 768) {
+      await nextTick();
+      dayDetailRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   }
 }
 
-function catName(id: string | null) {
-  if (!id) return '转账/调整';
-  return categories.value.find((c) => c.id === id)?.name || '未分类';
-}
-
-function catIcon(id: string | null) {
-  return categories.value.find((c) => c.id === id)?.icon || 'tag';
-}
-
-function catColor(id: string | null) {
-  return categories.value.find((c) => c.id === id)?.color || '#FF6B4A';
-}
-
-function accName(id: string) {
-  return accounts.value.find((a) => a.id === id)?.name || '';
-}
-
 watch([() => props.month, () => props.accountId], loadCalendar, { immediate: true });
+
+onMounted(() => {
+  const onLedgerChanged = () => void loadCalendar();
+  window.addEventListener('zest:ledger-changed', onLedgerChanged);
+  onUnmounted(() => {
+    window.removeEventListener('zest:ledger-changed', onLedgerChanged);
+  });
+});
 </script>
 
 <template>
@@ -206,7 +194,7 @@ watch([() => props.month, () => props.accountId], loadCalendar, { immediate: tru
                     ? 'bg-[var(--zest-primary-soft)] md:border-[var(--zest-primary)] md:ring-1 md:ring-[var(--zest-primary)]'
                     : 'bg-transparent hover:bg-[var(--zest-surface-2)]/70 md:border-[var(--zest-border)] md:bg-[var(--zest-surface)] md:hover:bg-[var(--zest-surface-2)]'
                 "
-                @click="selectDay(weekDate.toString())"
+                @click="selectDay(weekDate.toString(), true)"
               >
                 <div class="flex items-center justify-center md:justify-between w-full">
                   <span
@@ -259,6 +247,7 @@ watch([() => props.month, () => props.accountId], loadCalendar, { immediate: tru
     <!-- 单日流水联动明细 -->
     <div
       v-if="selectedDate"
+      ref="dayDetailRef"
       class="mx-1 md:mx-0 p-3 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)] space-y-2"
       data-testid="calendar-day-detail"
     >
@@ -280,30 +269,13 @@ watch([() => props.month, () => props.accountId], loadCalendar, { immediate: tru
       <div v-else-if="dayTransactions.length === 0" class="text-xs text-[var(--zest-fg-muted)]">
         当日无交易记录
       </div>
-      <div v-else class="space-y-1.5">
-        <div
+      <div v-else class="divide-y divide-[var(--zest-border)] rounded-[12px] bg-[var(--zest-surface)] px-2.5">
+        <LedgerTransactionRow
           v-for="tx in dayTransactions"
           :key="tx.id"
-          class="flex items-center justify-between text-xs px-2.5 py-2 rounded-[10px] bg-[var(--zest-surface)]"
-        >
-          <div class="flex items-center gap-2 truncate min-w-0">
-            <UiCategoryIcon
-              v-if="tx.categoryId"
-              :icon="catIcon(tx.categoryId)"
-              :color="catColor(tx.categoryId)"
-              :name="catName(tx.categoryId)"
-              size="xs"
-            />
-            <div class="truncate">
-              <span class="font-semibold">{{ catName(tx.categoryId) }}</span>
-              <span class="text-[var(--zest-fg-muted)]"> · {{ accName(tx.accountId) }}</span>
-              <span v-if="tx.note" class="text-[var(--zest-fg-muted)]"> · {{ tx.note }}</span>
-            </div>
-          </div>
-          <span class="font-bold tabular-nums shrink-0">
-            {{ displayAmount(tx.type === 'expense' ? -tx.amount : tx.amount, { signed: tx.type !== 'transfer' }) }}
-          </span>
-        </div>
+          :tx="tx"
+          compact
+        />
       </div>
     </div>
   </div>

@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { getCurrentYearMonth, getMonthBounds } from '@zest/shared';
 import {
-  ArrowLeftRight,
   CalendarDays,
   List,
-  Pencil,
   Plus,
-  Scale,
+  RotateCcw,
   Search,
-  Trash2,
+  SlidersHorizontal,
+  X,
 } from 'lucide-vue-next';
+import type { EditableTransaction } from '~/composables/useTransactionActions';
 
-interface TxRow {
+interface TxRow extends EditableTransaction {
   id: string;
   type: 'expense' | 'income' | 'transfer' | 'balance_adjustment';
   adjustmentDirection: 'increase' | 'decrease' | null;
@@ -30,40 +30,47 @@ const route = useRoute();
 const router = useRouter();
 const api = useApiClient();
 const { displayAmount } = usePrivacyMask();
-const { pushToast } = useToast();
-const { accounts, categories, tags, loadCatalog, loadAccounts } = useLedgerData();
+const { accounts, categories, tags, loadCatalog } = useLedgerData();
 const { openQuickAdd } = useQuickAdd();
 
-const viewMode = ref<'list' | 'calendar'>(route.query.view === 'calendar' ? 'calendar' : 'list');
-watch(viewMode, (next) => {
-  const current = route.query.view === 'calendar' ? 'calendar' : 'list';
-  if (current === next) return;
-  const query = { ...route.query };
-  if (next === 'calendar') query.view = 'calendar';
-  else delete query.view;
-  void router.replace({ query });
-});
-const selectedMonth = ref(getCurrentYearMonth());
-const initialBounds = getMonthBounds(selectedMonth.value);
-const filterStartDate = ref<string>(
-  typeof route.query.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.startDate)
-    ? route.query.startDate
-    : initialBounds.startDate,
+function readQueryStr(key: string): string {
+  const val = route.query[key];
+  return typeof val === 'string' ? val : '';
+}
+
+function readQueryDate(key: string, fallback: string): string {
+  const val = readQueryStr(key);
+  return /^\d{4}-\d{2}-\d{2}$/.test(val) ? val : fallback;
+}
+
+const initialMonth = /^\d{4}-\d{2}$/.test(readQueryStr('month'))
+  ? readQueryStr('month')
+  : getCurrentYearMonth();
+const initialBounds = getMonthBounds(initialMonth);
+
+const viewMode = ref<'list' | 'calendar'>(
+  route.query.view === 'calendar' ? 'calendar' : 'list',
 );
-const filterEndDate = ref<string>(
-  typeof route.query.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.endDate)
-    ? route.query.endDate
-    : initialBounds.endDate,
-);
-const filterType = ref<string>('');
-const filterAccountId = ref<string>('');
-const filterCategoryId = ref<string>('');
-const filterQuery = ref<string>(typeof route.query.q === 'string' ? route.query.q : '');
+const selectedMonth = ref(initialMonth);
+const filterStartDate = ref<string>(readQueryDate('startDate', initialBounds.startDate));
+const filterEndDate = ref<string>(readQueryDate('endDate', initialBounds.endDate));
+const filterType = ref<string>(readQueryStr('type'));
+const filterAccountId = ref<string>(readQueryStr('accountId'));
+const filterCategoryId = ref<string>(readQueryStr('categoryId'));
+const filterTagId = ref<string>(readQueryStr('tagId'));
+const filterQuery = ref<string>(readQueryStr('q'));
+
 const page = ref(1);
 const total = ref(0);
 const items = ref<TxRow[]>([]);
 const summary = ref({ totalExpense: 0, totalIncome: 0, net: 0 });
 const loading = ref(true);
+const loadingMore = ref(false);
+const hasLoadedOnce = ref(false);
+const filterDrawerOpen = ref(false);
+const loadMoreSentinelRef = ref<HTMLElement | null>(null);
+
+const hasMore = computed(() => items.value.length < total.value);
 
 const TYPE_FILTER_OPTIONS = [
   { value: '', label: '全部类型' },
@@ -75,13 +82,88 @@ const TYPE_FILTER_OPTIONS = [
 
 const accountFilterOptions = computed(() => [
   { value: '', label: '全部账户' },
-  ...accounts.value.map((acc) => ({ value: acc.id, label: acc.name })),
+  ...accounts.value.map((acc) => ({
+    value: acc.id,
+    label: acc.isArchived ? `${acc.name} (已归档)` : acc.name,
+  })),
 ]);
 
-const categoryFilterOptions = computed(() => [
-  { value: '', label: '全部分类' },
-  ...categories.value.filter((c) => !c.parentId).map((cat) => ({ value: cat.id, label: cat.name })),
+const categoryFilterOptions = computed(() => {
+  const opts: Array<{ value: string; label: string }> = [{ value: '', label: '全部分类' }];
+  const parents = categories.value
+    .filter((c) => !c.parentId)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  for (const p of parents) {
+    opts.push({
+      value: p.id,
+      label: p.isArchived ? `${p.name} (已归档)` : p.name,
+    });
+    const children = categories.value
+      .filter((c) => c.parentId === p.id)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+    for (const ch of children) {
+      opts.push({
+        value: ch.id,
+        label: `${p.name} · ${ch.name}${ch.isArchived ? ' (已归档)' : ''}`,
+      });
+    }
+  }
+  return opts;
+});
+
+const tagFilterOptions = computed(() => [
+  { value: '', label: '全部标签' },
+  ...tags.value
+    .filter((t) => !t.deletedAt)
+    .map((t) => ({
+      value: t.id,
+      label: `# ${t.name}${t.isArchived ? ' (已归档)' : ''}`,
+    })),
 ]);
+
+const activeFilterChips = computed(() => {
+  const chips: Array<{ key: 'type' | 'accountId' | 'categoryId' | 'tagId' | 'q'; label: string }> = [];
+  if (filterType.value) {
+    const label = TYPE_FILTER_OPTIONS.find((o) => o.value === filterType.value)?.label ?? filterType.value;
+    chips.push({ key: 'type', label: `类型: ${label}` });
+  }
+  if (filterAccountId.value) {
+    const label = accounts.value.find((a) => a.id === filterAccountId.value)?.name ?? '指定账户';
+    chips.push({ key: 'accountId', label: `账户: ${label}` });
+  }
+  if (filterCategoryId.value) {
+    const cat = categories.value.find((c) => c.id === filterCategoryId.value);
+    const parent = cat?.parentId ? categories.value.find((p) => p.id === cat.parentId) : null;
+    const catLabel = cat ? (parent ? `${parent.name} · ${cat.name}` : cat.name) : '指定分类';
+    chips.push({ key: 'categoryId', label: `分类: ${catLabel}` });
+  }
+  if (filterTagId.value) {
+    const tName = tags.value.find((t) => t.id === filterTagId.value)?.name ?? '指定标签';
+    chips.push({ key: 'tagId', label: `#${tName}` });
+  }
+  if (filterQuery.value.trim()) {
+    chips.push({ key: 'q', label: `搜索: ${filterQuery.value.trim()}` });
+  }
+  return chips;
+});
+
+const activeFilterCount = computed(() => activeFilterChips.value.length);
+
+function clearSingleFilter(key: 'type' | 'accountId' | 'categoryId' | 'tagId' | 'q') {
+  if (key === 'type') filterType.value = '';
+  if (key === 'accountId') filterAccountId.value = '';
+  if (key === 'categoryId') filterCategoryId.value = '';
+  if (key === 'tagId') filterTagId.value = '';
+  if (key === 'q') filterQuery.value = '';
+}
+
+function resetAllFilters() {
+  filterType.value = '';
+  filterAccountId.value = '';
+  filterCategoryId.value = '';
+  filterTagId.value = '';
+  filterQuery.value = '';
+}
 
 const groupedByDate = computed(() => {
   const map = new Map<string, { bizDate: string; expense: number; income: number; rows: TxRow[] }>();
@@ -98,68 +180,16 @@ const groupedByDate = computed(() => {
   return Array.from(map.values());
 });
 
-function getCategoryLabel(row: TxRow): string {
-  if (row.type === 'transfer') return '账户转账';
-  if (row.type === 'balance_adjustment') return '余额调整';
-  const cat = categories.value.find((c) => c.id === row.categoryId);
-  if (!cat) return '未分类';
-  if (cat.parentId) {
-    const parent = categories.value.find((p) => p.id === cat.parentId);
-    return parent ? `${parent.name} · ${cat.name}` : cat.name;
+async function fetchTransactions(append = false) {
+  if (append) {
+    if (loadingMore.value || loading.value || !hasMore.value) return;
+    loadingMore.value = true;
+  } else {
+    loading.value = true;
   }
-  return cat.name;
-}
 
-function getCategoryColor(row: TxRow): string {
-  if (row.type === 'transfer') return '#3B82F6';
-  if (row.type === 'balance_adjustment') return '#64748B';
-  return categories.value.find((c) => c.id === row.categoryId)?.color || '#FF6B4A';
-}
-
-function getCategoryIcon(row: TxRow): string {
-  return categories.value.find((c) => c.id === row.categoryId)?.icon || 'tag';
-}
-
-function getAccountName(id: string | null) {
-  if (!id) return '';
-  return accounts.value.find((a) => a.id === id)?.name || '未知账户';
-}
-
-function getTagNames(ids: string[]) {
-  return ids
-    .map((id) => tags.value.find((t) => t.id === id)?.name)
-    .filter(Boolean) as string[];
-}
-
-function getSignedAmountForDisplay(row: TxRow): { text: string; colorClass: string } {
-  if (row.type === 'expense') {
-    return {
-      text: displayAmount(-row.amount, { signed: true }),
-      colorClass: 'text-[var(--zest-expense)]',
-    };
-  }
-  if (row.type === 'income') {
-    return {
-      text: displayAmount(row.amount, { signed: true }),
-      colorClass: 'text-[var(--zest-income)]',
-    };
-  }
-  if (row.type === 'balance_adjustment') {
-    const signed = row.adjustmentDirection === 'decrease' ? -row.amount : row.amount;
-    return {
-      text: displayAmount(signed, { signed: true }),
-      colorClass: 'text-[var(--zest-fg-muted)]',
-    };
-  }
-  return {
-    text: displayAmount(row.amount, { signed: false }),
-    colorClass: 'text-blue-600 dark:text-blue-400',
-  };
-}
-
-async function fetchTransactions() {
-  loading.value = true;
   try {
+    const targetPage = append ? page.value + 1 : 1;
     const res = await api.get<{
       items: TxRow[];
       total: number;
@@ -170,98 +200,143 @@ async function fetchTransactions() {
       type: filterType.value || undefined,
       accountId: filterAccountId.value || undefined,
       categoryId: filterCategoryId.value || undefined,
+      tagId: filterTagId.value || undefined,
       q: filterQuery.value.trim() || undefined,
-      page: page.value,
+      page: targetPage,
       pageSize: 40,
     });
-    items.value = res.items;
+
+    if (append) {
+      const seen = new Set(items.value.map((r) => r.id));
+      const nextRows = res.items.filter((r) => !seen.has(r.id));
+      items.value = [...items.value, ...nextRows];
+      page.value = targetPage;
+    } else {
+      items.value = res.items;
+      page.value = 1;
+    }
     total.value = res.total;
     summary.value = res.summary;
+    hasLoadedOnce.value = true;
   } finally {
     loading.value = false;
+    loadingMore.value = false;
   }
 }
 
-async function handleEdit(row: TxRow) {
-  if (row.type === 'balance_adjustment') {
-    pushToast({ message: '余额调整记录请在「账户」页使用平账功能修改' });
-    return;
-  }
-  await openQuickAdd({
-    editingId: row.id,
-    type: row.type,
-    amountFen: row.amount,
-    feeFen: row.feeAmount,
-    accountId: row.accountId,
-    targetAccountId: row.targetAccountId || undefined,
-    categoryId: row.categoryId,
-    bizDate: row.bizDate,
-    note: row.note,
-    tagIds: row.tagIds,
-  });
+function loadMore() {
+  void fetchTransactions(true);
 }
 
-async function handleDelete(row: TxRow) {
-  const res = await api.del<{ ok: boolean; deleted: TxRow }>(`/api/v1/transactions/${row.id}`);
-  await loadAccounts();
-  await fetchTransactions();
+watch(viewMode, (next) => {
+  const current = route.query.view === 'calendar' ? 'calendar' : 'list';
+  if (current === next) return;
+  const query = { ...route.query };
+  if (next === 'calendar') query.view = 'calendar';
+  else delete query.view;
+  void router.replace({ query });
+});
 
-  if (row.type !== 'balance_adjustment') {
-    pushToast(
-      {
-        message: '已删除该笔记录',
-        actionLabel: '撤回删除',
-        onAction: async () => {
-          const d = res.deleted;
-          await api.post('/api/v1/transactions', {
-            type: d.type,
-            amount: d.amount,
-            feeAmount: d.feeAmount,
-            accountId: d.accountId,
-            targetAccountId: d.targetAccountId,
-            categoryId: d.categoryId,
-            occurredAt: d.occurredAt,
-            bizDate: d.bizDate,
-            note: d.note,
-            tagIds: d.tagIds,
-          });
-          await loadAccounts();
-          await fetchTransactions();
-        },
-      },
-      5000,
-    );
-  }
-}
+// 支持站内带参下钻（统计/账户跳转至 /transactions?...）
+watch(
+  () => route.query,
+  () => {
+    const nextView = route.query.view === 'calendar' ? 'calendar' : 'list';
+    if (viewMode.value !== nextView) viewMode.value = nextView;
 
-watch([filterStartDate, filterEndDate, filterType, filterAccountId, filterCategoryId], () => {
-  page.value = 1;
-  void fetchTransactions();
+    const nextMonth = readQueryStr('month');
+    if (/^\d{4}-\d{2}$/.test(nextMonth) && nextMonth !== selectedMonth.value) {
+      selectedMonth.value = nextMonth;
+    }
+
+    const nextStart = readQueryDate('startDate', '');
+    if (nextStart && nextStart !== filterStartDate.value) filterStartDate.value = nextStart;
+
+    const nextEnd = readQueryDate('endDate', '');
+    if (nextEnd && nextEnd !== filterEndDate.value) filterEndDate.value = nextEnd;
+
+    const nextType = readQueryStr('type');
+    if (nextType !== filterType.value) filterType.value = nextType;
+
+    const nextAccount = readQueryStr('accountId');
+    if (nextAccount !== filterAccountId.value) filterAccountId.value = nextAccount;
+
+    const nextCategory = readQueryStr('categoryId');
+    if (nextCategory !== filterCategoryId.value) filterCategoryId.value = nextCategory;
+
+    const nextTag = readQueryStr('tagId');
+    if (nextTag !== filterTagId.value) filterTagId.value = nextTag;
+
+    const nextQ = readQueryStr('q');
+    if (nextQ !== filterQuery.value) filterQuery.value = nextQ;
+  },
+);
+
+watch([filterStartDate, filterEndDate, filterType, filterAccountId, filterCategoryId, filterTagId], () => {
+  void fetchTransactions(false);
+});
+
+let queryDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+watch(filterQuery, () => {
+  if (queryDebounceTimer) clearTimeout(queryDebounceTimer);
+  queryDebounceTimer = setTimeout(() => {
+    void fetchTransactions(false);
+  }, 250);
 });
 
 onMounted(async () => {
-  await loadCatalog();
-  await fetchTransactions();
+  const needsArchived = Boolean(filterCategoryId.value || filterAccountId.value || filterTagId.value);
+  await loadCatalog(needsArchived);
+  await fetchTransactions(false);
 
-  const onLedgerChanged = () => void fetchTransactions();
+  const onLedgerChanged = () => void fetchTransactions(false);
   window.addEventListener('zest:ledger-changed', onLedgerChanged);
+
+  let observer: IntersectionObserver | null = null;
+  if (typeof IntersectionObserver !== 'undefined') {
+    observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting) && hasMore.value && !loading.value && !loadingMore.value) {
+          void fetchTransactions(true);
+        }
+      },
+      { rootMargin: '200px 0px', threshold: 0.01 },
+    );
+  }
+
+  watch(
+    loadMoreSentinelRef,
+    (el, prev) => {
+      if (prev) observer?.unobserve(prev);
+      if (el) observer?.observe(el);
+    },
+    { immediate: true },
+  );
+
   onUnmounted(() => {
     window.removeEventListener('zest:ledger-changed', onLedgerChanged);
+    observer?.disconnect();
+    if (queryDebounceTimer) clearTimeout(queryDebounceTimer);
   });
 });
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight">收支流水</h1>
-        <p class="text-xs text-[var(--zest-fg-muted)] mt-0.5">
-          共 {{ total }} 笔记录 · 支出 {{ displayAmount(summary.totalExpense) }} · 收入 {{ displayAmount(summary.totalIncome) }}
+  <div class="space-y-4">
+    <!-- 顶部栏：桌面端保留 H1 与记一笔；移动端精简为紧凑单行摘要 + 视图切换 -->
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <div class="min-w-0">
+        <h1 class="hidden md:block text-2xl font-bold tracking-tight">收支流水</h1>
+        <p class="text-xs text-[var(--zest-fg-muted)] md:mt-0.5 tabular-nums truncate">
+          <template v-if="!hasLoadedOnce && loading">正在加载流水...</template>
+          <template v-else>
+            共 {{ total }} 笔 · 支 {{ displayAmount(summary.totalExpense) }} · 收
+            {{ displayAmount(summary.totalIncome) }}
+          </template>
         </p>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 shrink-0 ml-auto md:ml-0">
         <div class="flex p-1 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)]">
           <button
             type="button"
@@ -283,17 +358,17 @@ onMounted(async () => {
           </button>
         </div>
 
-        <UiButton size="sm" @click="openQuickAdd()">
+        <UiButton size="sm" class="hidden md:inline-flex" @click="openQuickAdd()">
           <Plus class="w-4 h-4" />
           <span>记一笔</span>
         </UiButton>
       </div>
     </div>
 
-    <!-- 多维筛选栏：移动端纵向三层排布，桌面端紧凑同行，杜绝 flex-1 挤压与溢出 -->
-    <UiCard glass class="!p-3">
-      <div class="flex flex-col lg:flex-row gap-2.5 lg:items-center">
-        <div class="flex items-center justify-center lg:justify-start shrink-0">
+    <!-- 多维筛选栏：移动端收敛为日期+筛选抽屉（月历模式隐藏无效筛选）；桌面端同行展示 -->
+    <UiCard glass class="!p-2.5 sm:!p-3 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center shrink-0 min-w-0">
           <UiDateRangePicker
             v-if="viewMode === 'list'"
             v-model:start-date="filterStartDate"
@@ -306,7 +381,43 @@ onMounted(async () => {
             aria-label="选择月历月份"
           />
         </div>
-        <div class="grid grid-cols-3 lg:grid-cols-4 gap-2 w-full lg:flex-1 min-w-0">
+
+        <!-- 移动端列表模式：单按钮唤起筛选抽屉（保持 aria-label="筛选" 与桌面互斥可见） -->
+        <button
+          v-if="viewMode === 'list'"
+          type="button"
+          data-testid="tx-filter-trigger"
+          aria-label="筛选"
+          class="lg:hidden inline-flex items-center gap-1.5 h-9 px-3 zest-control text-xs font-semibold cursor-pointer transition-colors shrink-0"
+          :class="
+            activeFilterCount > 0
+              ? 'bg-[var(--zest-primary-soft)] text-[var(--zest-primary)] border-[var(--zest-primary)]/40'
+              : 'bg-[var(--zest-surface)] text-[var(--zest-fg)]'
+          "
+          @click="filterDrawerOpen = true"
+        >
+          <SlidersHorizontal class="w-3.5 h-3.5" />
+          <span>筛选</span>
+          <span
+            v-if="activeFilterCount > 0"
+            aria-hidden="true"
+            class="px-1.5 py-0.5 rounded-full bg-[var(--zest-primary)] text-[var(--zest-primary-fg)] text-[10px] leading-none font-bold"
+          >
+            {{ activeFilterCount }}
+          </span>
+        </button>
+
+        <!-- 月历模式：仅展示有效的账户筛选（避免类型/分类无效控件误导） -->
+        <div v-if="viewMode === 'calendar'" class="w-36 sm:w-44 shrink-0">
+          <UiSelect
+            v-model="filterAccountId"
+            :options="accountFilterOptions"
+            aria-label="按账户筛选"
+          />
+        </div>
+
+        <!-- 桌面端列表模式：完整同行筛选 -->
+        <div v-if="viewMode === 'list'" class="hidden lg:grid lg:grid-cols-5 gap-2 flex-1 min-w-0">
           <UiSelect
             v-model="filterType"
             :options="TYPE_FILTER_OPTIONS"
@@ -322,7 +433,12 @@ onMounted(async () => {
             :options="categoryFilterOptions"
             aria-label="按分类筛选"
           />
-          <form class="col-span-3 lg:col-span-1 flex gap-1.5 min-w-0" @submit.prevent="fetchTransactions">
+          <UiSelect
+            v-model="filterTagId"
+            :options="tagFilterOptions"
+            aria-label="按标签筛选"
+          />
+          <form class="flex gap-1.5 min-w-0" @submit.prevent="fetchTransactions(false)">
             <input
               v-model="filterQuery"
               type="text"
@@ -339,6 +455,32 @@ onMounted(async () => {
           </form>
         </div>
       </div>
+
+      <!-- 已生效筛选条件胶囊条（下钻与多维筛选透明可见、支持逐项清除） -->
+      <div
+        v-if="viewMode === 'list' && activeFilterChips.length > 0"
+        class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--zest-border)]/70"
+        data-testid="active-filter-chips"
+      >
+        <button
+          v-for="chip in activeFilterChips"
+          :key="chip.key"
+          type="button"
+          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--zest-primary-soft)] text-[var(--zest-primary)] text-[11px] font-semibold cursor-pointer hover:opacity-85"
+          @click="clearSingleFilter(chip.key)"
+        >
+          <span>{{ chip.label }}</span>
+          <X class="w-3 h-3" />
+        </button>
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] text-[var(--zest-fg-muted)] hover:text-[var(--zest-fg)] cursor-pointer"
+          @click="resetAllFilters"
+        >
+          <RotateCcw class="w-3 h-3" />
+          <span>清除全部</span>
+        </button>
+      </div>
     </UiCard>
 
     <template v-if="viewMode === 'list'">
@@ -350,14 +492,25 @@ onMounted(async () => {
         />
       </div>
 
-      <UiCard v-else-if="!loading && groupedByDate.length === 0" glass class="py-12 text-center space-y-2">
+      <UiCard v-else-if="!loading && groupedByDate.length === 0" glass class="py-12 text-center space-y-3">
         <p class="text-sm font-semibold">该时段暂无符合条件的流水记录</p>
-        <p class="text-xs text-[var(--zest-fg-muted)]">点击「记一笔」或按键盘 N 键极速记录第一笔账单</p>
+        <p class="text-xs text-[var(--zest-fg-muted)]">
+          {{ activeFilterCount > 0 ? '可清除部分筛选条件后查看，或直接记一笔' : '点击下方「记一笔」记录账单' }}
+        </p>
+        <div class="flex items-center justify-center gap-2 pt-1">
+          <UiButton v-if="activeFilterCount > 0" size="sm" variant="secondary" @click="resetAllFilters">
+            清除筛选
+          </UiButton>
+          <UiButton size="sm" @click="openQuickAdd()">
+            <Plus class="w-3.5 h-3.5" />
+            <span>记一笔</span>
+          </UiButton>
+        </div>
       </UiCard>
 
       <div v-else class="space-y-4 transition-opacity duration-150" :class="loading ? 'opacity-65' : 'opacity-100'">
         <UiCard v-for="day in groupedByDate" :key="day.bizDate" glass class="!p-0 overflow-hidden">
-          <div class="px-4 py-2.5 bg-[var(--zest-surface-2)] flex items-center justify-between text-xs">
+          <div class="px-3.5 sm:px-4 py-2 bg-[var(--zest-surface-2)] flex items-center justify-between text-xs">
             <span class="font-bold tabular-nums">{{ day.bizDate }}</span>
             <div class="flex items-center gap-3 tabular-nums text-[var(--zest-fg-muted)]">
               <span v-if="day.expense > 0">支 {{ displayAmount(day.expense) }}</span>
@@ -366,82 +519,112 @@ onMounted(async () => {
           </div>
 
           <div class="divide-y divide-[var(--zest-border)]">
-            <div
+            <LedgerTransactionRow
               v-for="row in day.rows"
               :key="row.id"
+              :tx="row"
+              show-desktop-actions
               data-testid="tx-row"
-              class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--zest-surface-2)]/45 transition-colors"
-            >
-              <div class="flex items-center gap-3 min-w-0">
-                <div
-                  v-if="row.type === 'transfer' || row.type === 'balance_adjustment'"
-                  class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
-                  :style="{ backgroundColor: getCategoryColor(row) }"
-                >
-                  <ArrowLeftRight v-if="row.type === 'transfer'" class="w-4 h-4" />
-                  <Scale v-else class="w-4 h-4" />
-                </div>
-                <UiCategoryIcon
-                  v-else
-                  :icon="getCategoryIcon(row)"
-                  :color="getCategoryColor(row)"
-                  :name="getCategoryLabel(row)"
-                  size="md"
-                />
-                <div class="min-w-0">
-                  <div class="text-sm font-semibold truncate flex items-center gap-1.5">
-                    <span>{{ getCategoryLabel(row) }}</span>
-                    <span
-                      v-for="tName in getTagNames(row.tagIds)"
-                      :key="tName"
-                      class="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--zest-primary-soft)] text-[var(--zest-primary)]"
-                    >
-                      #{{ tName }}
-                    </span>
-                  </div>
-                  <div class="text-xs text-[var(--zest-fg-muted)] truncate">
-                    <template v-if="row.type === 'transfer'">
-                      {{ getAccountName(row.accountId) }} → {{ getAccountName(row.targetAccountId) }}
-                      <span v-if="row.feeAmount > 0">(手续费 {{ displayAmount(row.feeAmount) }})</span>
-                    </template>
-                    <template v-else>
-                      {{ getAccountName(row.accountId) }}
-                    </template>
-                    <span v-if="row.note"> · {{ row.note }}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="flex items-center gap-2 shrink-0">
-                <span class="text-sm font-extrabold tabular-nums" :class="getSignedAmountForDisplay(row).colorClass">
-                  {{ getSignedAmountForDisplay(row).text }}
-                </span>
-                <button
-                  type="button"
-                  class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)] cursor-pointer"
-                  aria-label="编辑"
-                  @click="handleEdit(row)"
-                >
-                  <Pencil class="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-rose-500/15 text-[var(--zest-fg-muted)] hover:text-rose-600 cursor-pointer"
-                  aria-label="删除"
-                  @click="handleDelete(row)"
-                >
-                  <Trash2 class="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
+            />
           </div>
         </UiCard>
+
+        <!-- 分页无限加载哨兵与兜底操作 -->
+        <div ref="loadMoreSentinelRef" class="py-2 text-center">
+          <UiButton
+            v-if="hasMore"
+            variant="secondary"
+            size="sm"
+            :disabled="loadingMore"
+            data-testid="tx-load-more"
+            @click="loadMore"
+          >
+            {{ loadingMore ? '正在加载更多...' : `加载更多（已显示 ${items.length} / ${total} 笔）` }}
+          </UiButton>
+          <p v-else-if="total > 0" class="text-[11px] text-[var(--zest-fg-muted)] tabular-nums">
+            已显示全部 {{ total }} 笔记录
+          </p>
+        </div>
       </div>
     </template>
 
     <!-- 03. 原生月历账单视图 -->
-    <UiCard v-else glass class="-mx-2 md:mx-0 !px-1.5 !py-3 md:!p-[var(--zest-density-pad)]">
+    <UiCard v-else glass class="-mx-1 sm:mx-0 !px-1.5 !py-3 md:!p-[var(--zest-density-pad)]">
       <ChartsCalendarLedgerView :month="selectedMonth" :account-id="filterAccountId" />
     </UiCard>
+
+    <!-- 移动端多维筛选抽屉 -->
+    <UiDialog
+      v-model:open="filterDrawerOpen"
+      title="筛选流水"
+      description="按备注关键词、类型、账户、分类或标签筛选"
+      max-width-class="max-w-md"
+    >
+      <form class="space-y-3.5" @submit.prevent="filterDrawerOpen = false">
+        <div class="space-y-1">
+          <label class="text-xs font-medium text-[var(--zest-fg-muted)]">备注关键词</label>
+          <div class="relative">
+            <Search class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--zest-fg-muted)]" />
+            <input
+              v-model="filterQuery"
+              type="text"
+              placeholder="输入备注关键词..."
+              class="w-full h-10 pl-9 pr-3 zest-control bg-[var(--zest-surface)] text-sm text-[var(--zest-fg)] outline-none focus:ring-2 focus:ring-[var(--zest-primary)]"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-[var(--zest-fg-muted)]">交易类型</label>
+            <UiSelect
+              v-model="filterType"
+              size="md"
+              :options="TYPE_FILTER_OPTIONS"
+              aria-label="抽屉内按交易类型筛选"
+            />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-[var(--zest-fg-muted)]">账户</label>
+            <UiSelect
+              v-model="filterAccountId"
+              size="md"
+              :options="accountFilterOptions"
+              aria-label="抽屉内按账户筛选"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-[var(--zest-fg-muted)]">分类</label>
+            <UiSelect
+              v-model="filterCategoryId"
+              size="md"
+              :options="categoryFilterOptions"
+              aria-label="抽屉内按分类筛选"
+            />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-[var(--zest-fg-muted)]">标签</label>
+            <UiSelect
+              v-model="filterTagId"
+              size="md"
+              :options="tagFilterOptions"
+              aria-label="抽屉内按标签筛选"
+            />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <UiButton type="button" variant="secondary" size="sm" @click="resetAllFilters">
+            重置筛选
+          </UiButton>
+          <UiButton type="submit" size="sm">
+            查看结果 ({{ total }})
+          </UiButton>
+        </div>
+      </form>
+    </UiDialog>
   </div>
 </template>
