@@ -1277,6 +1277,39 @@ html[data-style='glass'] .zest-btn-primary:active:not(:disabled) {
   opacity: 0.9;
 }
 
+/* 移动端底栏悬浮记账按钮跨过底栏顶部边框，果味通透下使用不透明等效着色底色，避免透出底栏框线 */
+html[data-style='glass'] .zest-shell-bottom-nav .zest-btn-primary {
+  background-color: color-mix(in srgb, var(--zest-primary) 16%, #FFFFFF);
+  border-color: color-mix(in srgb, var(--zest-primary) 28%, #FFFFFF);
+  box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--zest-primary) 18%, transparent);
+}
+
+html[data-style='glass'] .zest-shell-bottom-nav .zest-btn-primary:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--zest-primary) 24%, #FFFFFF);
+  border-color: color-mix(in srgb, var(--zest-primary) 40%, #FFFFFF);
+}
+
+html[data-style='glass'] .zest-shell-bottom-nav .zest-btn-primary:active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--zest-primary) 28%, #FFFFFF);
+  opacity: 1;
+}
+
+html[data-style='glass'].dark .zest-shell-bottom-nav .zest-btn-primary {
+  background-color: color-mix(in srgb, var(--zest-primary) 24%, var(--zest-bg));
+  border-color: color-mix(in srgb, var(--zest-primary) 42%, var(--zest-bg));
+  box-shadow: 0 4px 14px -2px rgba(0, 0, 0, 0.36);
+}
+
+html[data-style='glass'].dark .zest-shell-bottom-nav .zest-btn-primary:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--zest-primary) 32%, var(--zest-bg));
+  border-color: color-mix(in srgb, var(--zest-primary) 54%, var(--zest-bg));
+}
+
+html[data-style='glass'].dark .zest-shell-bottom-nav .zest-btn-primary:active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--zest-primary) 36%, var(--zest-bg));
+  opacity: 1;
+}
+
 html[data-style='candy'] .zest-btn-primary {
   border-color: var(--zest-border);
 }
