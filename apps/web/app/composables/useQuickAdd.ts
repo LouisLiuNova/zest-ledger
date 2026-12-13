@@ -36,7 +36,7 @@ function newRequestId(): string {
 }
 
 export function useQuickAdd() {
-  const { accounts, categories, loadCatalog } = useLedgerData();
+  const { accounts, categories, loadAccounts, loadCategories, loadCatalog } = useLedgerData();
 
   const isOpen = useState<boolean>('zest-quick-add-open', () => false);
   const submitting = useState<boolean>('zest-quick-add-submitting', () => false);
@@ -72,7 +72,12 @@ export function useQuickAdd() {
 
   function recordCategoryUse(catId: string) {
     if (!catId) return;
-    const next = [catId, ...recentCategoryIds.value.filter((c) => c !== catId)].slice(0, 12);
+    const cat = categories.value.find((c) => c.id === catId);
+    const toAdd = cat?.parentId ? [catId, cat.parentId] : [catId];
+    const next = [...toAdd, ...recentCategoryIds.value.filter((c) => !toAdd.includes(c))].slice(
+      0,
+      12,
+    );
     recentCategoryIds.value = next;
     if (import.meta.client) {
       try {
@@ -83,30 +88,53 @@ export function useQuickAdd() {
     }
   }
 
-  function pickDefaultAccountAndCategory(type: 'expense' | 'income' | 'transfer') {
+  function pickDefaultAccountAndCategory(
+    type: 'expense' | 'income' | 'transfer',
+    opts?: { preserveExisting?: boolean },
+  ) {
+    const preserve = Boolean(opts?.preserveExisting);
     const activeAccounts = accounts.value.filter((a) => !a.isArchived);
-    if (!draft.value.accountId || !activeAccounts.some((a) => a.id === draft.value.accountId)) {
+    const allAccountIds = new Set(accounts.value.map((a) => a.id));
+
+    const hasValidAccount = preserve
+      ? Boolean(draft.value.accountId && allAccountIds.has(draft.value.accountId))
+      : Boolean(draft.value.accountId && activeAccounts.some((a) => a.id === draft.value.accountId));
+
+    if (!hasValidAccount) {
       draft.value.accountId = activeAccounts[0]?.id ?? '';
     }
+
     if (type === 'transfer') {
-      if (
-        !draft.value.targetAccountId ||
-        draft.value.targetAccountId === draft.value.accountId ||
-        !activeAccounts.some((a) => a.id === draft.value.targetAccountId)
-      ) {
+      const hasValidTarget = preserve
+        ? Boolean(
+            draft.value.targetAccountId &&
+              draft.value.targetAccountId !== draft.value.accountId &&
+              allAccountIds.has(draft.value.targetAccountId),
+          )
+        : Boolean(
+            draft.value.targetAccountId &&
+              draft.value.targetAccountId !== draft.value.accountId &&
+              activeAccounts.some((a) => a.id === draft.value.targetAccountId),
+          );
+
+      if (!hasValidTarget) {
         draft.value.targetAccountId =
           activeAccounts.find((a) => a.id !== draft.value.accountId)?.id ?? '';
       }
       draft.value.categoryId = '';
     } else {
-      const matchingCats = categories.value.filter(
+      const matchingActiveCats = categories.value.filter(
         (c) => !c.isArchived && c.type === type,
       );
-      if (!matchingCats.some((c) => c.id === draft.value.categoryId)) {
+      const matchingAllCats = preserve
+        ? categories.value.filter((c) => c.type === type)
+        : matchingActiveCats;
+
+      if (!matchingAllCats.some((c) => c.id === draft.value.categoryId)) {
         const preferred =
-          matchingCats.find((c) => recentCategoryIds.value.includes(c.id)) ??
-          matchingCats.find((c) => !c.parentId) ??
-          matchingCats[0];
+          matchingActiveCats.find((c) => recentCategoryIds.value.includes(c.id)) ??
+          matchingActiveCats.find((c) => !c.parentId) ??
+          matchingActiveCats[0];
         draft.value.categoryId = preferred?.id ?? '';
       }
     }
@@ -116,6 +144,22 @@ export function useQuickAdd() {
     hydrateRecentCats();
     if (accounts.value.length === 0 || categories.value.length === 0) {
       await loadCatalog().catch(() => {});
+    }
+
+    const isEditing = Boolean(preset?.editingId);
+    if (isEditing) {
+      const missingCat = Boolean(
+        preset?.categoryId && !categories.value.some((c) => c.id === preset.categoryId),
+      );
+      const missingAcc = Boolean(
+        (preset?.accountId && !accounts.value.some((a) => a.id === preset.accountId)) ||
+          (preset?.targetAccountId &&
+            !accounts.value.some((a) => a.id === preset.targetAccountId)),
+      );
+      await Promise.all([
+        missingCat ? loadCategories(true).catch(() => {}) : Promise.resolve(),
+        missingAcc ? loadAccounts(true).catch(() => {}) : Promise.resolve(),
+      ]);
     }
 
     errorMsg.value = '';
@@ -133,7 +177,7 @@ export function useQuickAdd() {
       note: preset?.note ?? '',
       tagIds: preset?.tagIds ? [...preset.tagIds] : [],
     };
-    pickDefaultAccountAndCategory(nextType);
+    pickDefaultAccountAndCategory(nextType, { preserveExisting: isEditing });
     isOpen.value = true;
   }
 

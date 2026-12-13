@@ -106,7 +106,8 @@ function pickQuick(val: string) {
         side="bottom"
         align="start"
         :side-offset="6"
-        class="z-[100] w-[290px] zest-card zest-glass-surface !p-3 shadow-xl space-y-2.5 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+        :collision-padding="12"
+        class="z-[100] w-[290px] max-w-[calc(100vw-1.5rem)] zest-card zest-glass-surface !p-3 shadow-xl space-y-2.5 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
       >
         <!-- 快捷日期选项 -->
         <div class="grid grid-cols-3 gap-1.5">

@@ -184,7 +184,8 @@ function shiftPeriod(delta: -1 | 1) {
           side="bottom"
           align="start"
           :side-offset="6"
-          class="z-[100] w-[calc(100vw-2rem)] sm:w-auto max-w-[500px] zest-card zest-glass-surface !p-3 shadow-xl flex flex-col sm:flex-row gap-3 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+          :collision-padding="12"
+          class="z-[100] w-[calc(100vw-1.5rem)] sm:w-auto max-w-[500px] zest-card zest-glass-surface !p-3 shadow-xl flex flex-col sm:flex-row gap-3 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
         >
           <!-- 快捷时间段 -->
           <div class="grid grid-cols-4 sm:grid-cols-1 gap-1 sm:w-28 sm:border-r sm:border-[var(--zest-border)] sm:pr-3">

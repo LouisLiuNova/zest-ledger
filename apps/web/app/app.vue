@@ -13,6 +13,7 @@ onMounted(() => {
     <NuxtPage />
   </NuxtLayout>
   <LedgerQuickAddPanel />
+  <LedgerTransactionDeleteDialog />
   <CommonSpotlightSearch />
   <CommonPwaUpdatePrompt />
   <UiToastContainer />
