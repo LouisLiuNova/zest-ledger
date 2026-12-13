@@ -191,11 +191,23 @@ describe('Dashboard & 9 MVP analytics views', () => {
     const ttRes = await app.request(`/api/v1/analytics/tags-and-top?month=${curYm}`, { headers });
     const ttJson = (await ttRes.json()) as {
       tagStats: Array<{ name: string; totalAmount: number }>;
-      topTransactions: Array<{ amount: number }>;
+      topTransactions: Array<{
+        amount: number;
+        type: string;
+        accountId: string;
+        categoryId: string | null;
+        feeAmount: number;
+        tagIds: string[];
+      }>;
     };
     expect(ttJson.tagStats[0]!.name).toBe('咖啡续命');
     expect(ttJson.tagStats[0]!.totalAmount).toBe(5000);
     expect(ttJson.topTransactions[0]!.amount).toBe(5000);
+    expect(ttJson.topTransactions[0]!.type).toBe('expense');
+    expect(ttJson.topTransactions[0]!.accountId).toBe('acc_wechat');
+    expect(ttJson.topTransactions[0]!.categoryId).toBe('cat_exp_food_coffee');
+    expect(ttJson.topTransactions[0]!.feeAmount).toBe(0);
+    expect(ttJson.topTransactions[0]!.tagIds).toContain(tag.id);
 
     dbCtx.close();
   });

@@ -8,6 +8,7 @@ import {
 import { CalendarDays, ChevronLeft, ChevronRight, Landmark, Sparkles } from 'lucide-vue-next';
 import type { TrendMetric } from '~/components/charts/CashflowTrendChart.vue';
 
+const route = useRoute();
 const api = useApiClient();
 const { accounts, accountSummary, loadCatalog } = useLedgerData();
 const { displayAmount } = usePrivacyMask();
@@ -324,40 +325,59 @@ onMounted(async () => {
   await loadCatalog();
   await fetchPrimary();
 
-  if (typeof IntersectionObserver !== 'undefined') {
-    const assetsObs = new IntersectionObserver(
+  const onLedgerChanged = () => {
+    void fetchPrimary();
+    if (assetsActivated.value) void fetchAssetAllocationOnly();
+    if (trendMetric.value === 'netWorth') void fetchNetWorthOnly();
+  };
+  window.addEventListener('zest:ledger-changed', onLedgerChanged);
+
+  if (route.query.tab === 'assets' || route.hash === '#assets') {
+    assetsActivated.value = true;
+    void fetchAssetAllocationOnly();
+    await nextTick();
+    assetsSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  let assetsObs: IntersectionObserver | null = null;
+  if (typeof IntersectionObserver !== 'undefined' && !assetsActivated.value) {
+    assetsObs = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting) && !assetsActivated.value) {
           assetsActivated.value = true;
           void fetchAssetAllocationOnly();
-          assetsObs.disconnect();
+          assetsObs?.disconnect();
         }
       },
       { rootMargin: '280px 0px', threshold: 0.01 },
     );
     if (assetsSectionRef.value) assetsObs.observe(assetsSectionRef.value);
-
-    onUnmounted(() => {
-      assetsObs.disconnect();
-    });
-  } else {
+  } else if (!assetsActivated.value) {
     assetsActivated.value = true;
     void fetchAssetAllocationOnly();
   }
+
+  onUnmounted(() => {
+    window.removeEventListener('zest:ledger-changed', onLedgerChanged);
+    assetsObs?.disconnect();
+  });
 });
 </script>
 
 <template>
-  <div class="space-y-5">
-    <!-- 顶部标题与月历快捷直达 -->
+  <div class="space-y-4 sm:space-y-5">
+    <!-- 顶部标题与月历快捷直达（移动端隐藏重复 H1，释放首屏） -->
     <div class="flex items-center justify-between gap-3">
-      <div>
+      <div class="hidden md:block">
         <h1 class="text-2xl font-bold tracking-tight">统计与洞察</h1>
         <p class="text-xs text-[var(--zest-fg-muted)] mt-0.5">一页纵览消费热力、收支走势、分类排行与资产分布</p>
       </div>
+      <p class="md:hidden text-xs text-[var(--zest-fg-muted)] truncate">
+        消费热力、收支走势、分类与资产纵览
+      </p>
       <NuxtLink
         to="/transactions?view=calendar"
-        class="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[var(--zest-surface-2)] border border-[var(--zest-border)] text-xs font-semibold text-[var(--zest-fg)] hover:border-[var(--zest-primary)]/60 transition-colors shrink-0"
+        class="inline-flex items-center gap-1.5 h-8 sm:h-9 px-3 rounded-full bg-[var(--zest-surface-2)] border border-[var(--zest-border)] text-xs font-semibold text-[var(--zest-fg)] hover:border-[var(--zest-primary)]/60 transition-colors shrink-0 whitespace-nowrap"
         data-testid="analytics-open-calendar"
       >
         <CalendarDays class="w-3.5 h-3.5 text-[var(--zest-primary)]" />
@@ -366,7 +386,7 @@ onMounted(async () => {
     </div>
 
     <!-- 极简时间维度与账户控制栏 -->
-    <UiCard glass class="!p-3 space-y-2.5">
+    <UiCard glass class="!p-2.5 sm:!p-3 space-y-2.5">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <UiSegmentedControl
           v-model="periodMode"
@@ -378,10 +398,10 @@ onMounted(async () => {
         />
 
         <!-- 步进翻月 / 翻年 / 自定义日期 -->
-        <div class="flex items-center justify-between sm:justify-end gap-2">
+        <div class="flex items-center justify-between sm:justify-end gap-2 min-w-0">
           <div
             v-if="periodMode === 'month'"
-            class="inline-flex items-center gap-1 bg-[var(--zest-surface-2)] p-1 rounded-[var(--zest-radius-control)] border border-[var(--zest-border)]"
+            class="inline-flex items-center gap-0.5 sm:gap-1 bg-[var(--zest-surface-2)] p-1 rounded-[var(--zest-radius-control)] border border-[var(--zest-border)] shrink-0"
           >
             <button
               type="button"
@@ -391,7 +411,7 @@ onMounted(async () => {
             >
               <ChevronLeft class="w-4 h-4" />
             </button>
-            <span class="px-2.5 text-xs font-bold tabular-nums min-w-[84px] text-center">
+            <span class="px-2 text-xs font-bold tabular-nums min-w-[78px] text-center whitespace-nowrap">
               {{ monthDisplayLabel }}
             </span>
             <button
@@ -406,7 +426,7 @@ onMounted(async () => {
 
           <div
             v-else-if="periodMode === 'year'"
-            class="inline-flex items-center gap-1 bg-[var(--zest-surface-2)] p-1 rounded-[var(--zest-radius-control)] border border-[var(--zest-border)]"
+            class="inline-flex items-center gap-1 bg-[var(--zest-surface-2)] p-1 rounded-[var(--zest-radius-control)] border border-[var(--zest-border)] shrink-0"
           >
             <button
               type="button"
@@ -416,7 +436,7 @@ onMounted(async () => {
             >
               <ChevronLeft class="w-4 h-4" />
             </button>
-            <span class="px-3 text-xs font-bold tabular-nums min-w-[72px] text-center">
+            <span class="px-3 text-xs font-bold tabular-nums min-w-[72px] text-center whitespace-nowrap">
               {{ activeYear }} 年
             </span>
             <button
@@ -436,7 +456,7 @@ onMounted(async () => {
             aria-label="自定义统计日期范围"
           />
 
-          <div class="w-32 sm:w-36 shrink-0">
+          <div class="min-w-0 flex-1 sm:flex-none sm:w-36 max-w-[152px]">
             <UiSelect
               v-model="selectedAccountId"
               :options="accountFilterOptions"
@@ -488,16 +508,16 @@ onMounted(async () => {
     <!-- 2. 最上方图表：年度消费热力图 -->
     <UiCard glass class="space-y-3" data-testid="chart-05-heatmap">
       <div class="flex items-center justify-between gap-2">
-        <h2 class="text-sm font-bold">年度消费热力图</h2>
+        <h2 class="text-sm font-bold whitespace-nowrap">年度消费热力图</h2>
         <UiSelect
           :model-value="String(heatmapYear)"
           :options="[heatmapYear - 1, heatmapYear, heatmapYear + 1].map((y) => ({ value: String(y), label: `${y} 年` }))"
           aria-label="选择热力图年份"
-          class="!w-28"
+          class="!w-28 shrink-0"
           @update:model-value="(v) => (heatmapYear = Number(v))"
         />
       </div>
-      <ChartsAnnualHeatmapChart :data="annualHeatmap" />
+      <ChartsAnnualHeatmapChart :data="annualHeatmap" :account-id="selectedAccountId" />
     </UiCard>
 
     <!-- 3. 走势图：下拉切换 支出（默认）/ 收入 / 净资产，单折线清晰聚焦 -->
@@ -570,13 +590,23 @@ onMounted(async () => {
           aria-label="收支类型切换"
         />
       </div>
-      <ChartsCategoryBreakdownChart :data="categoryBreakdown" />
+      <ChartsCategoryBreakdownChart
+        :data="categoryBreakdown"
+        :start-date="startDate"
+        :end-date="endDate"
+        :account-id="selectedAccountId"
+      />
     </UiCard>
 
     <!-- 5. 消费榜单：大额支出 Top 10 & 标签聚合 -->
     <UiCard glass class="space-y-3" data-testid="chart-11-tags-top">
       <h2 class="text-sm font-bold">消费榜单与标签聚合</h2>
-      <ChartsTagsAndTopChart :data="tagsAndTop" />
+      <ChartsTagsAndTopChart
+        :data="tagsAndTop"
+        :start-date="startDate"
+        :end-date="endDate"
+        :account-id="selectedAccountId"
+      />
     </UiCard>
 
     <!-- 6. 资金流向 -->
@@ -605,22 +635,22 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-2.5">
-        <UiCard glass class="!p-3">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        <UiCard glass class="!p-3 col-span-2 sm:col-span-1">
           <div class="text-[11px] text-[var(--zest-fg-muted)]">当前净资产</div>
-          <div class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 truncate">
+          <div class="text-lg font-extrabold tabular-nums mt-0.5">
             {{ displayAmount(accountSummary.netWorth) }}
           </div>
         </UiCard>
         <UiCard glass class="!p-3">
           <div class="text-[11px] text-[var(--zest-fg-muted)]">总资产</div>
-          <div class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 truncate text-[var(--zest-income)]">
+          <div class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 text-[var(--zest-income)]">
             {{ displayAmount(accountSummary.totalAssets) }}
           </div>
         </UiCard>
         <UiCard glass class="!p-3">
           <div class="text-[11px] text-[var(--zest-fg-muted)]">总负债</div>
-          <div class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 truncate text-[var(--zest-expense)]">
+          <div class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 text-[var(--zest-expense)]">
             {{ displayAmount(accountSummary.totalLiabilities) }}
           </div>
         </UiCard>
@@ -634,7 +664,16 @@ onMounted(async () => {
 
     <!-- 8. 最底部：月度预算消耗节奏 -->
     <UiCard v-if="periodMode === 'month'" glass class="space-y-2" data-testid="chart-07-pace">
-      <h2 class="text-sm font-bold">{{ monthDisplayLabel }} 预算消耗节奏</h2>
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-sm font-bold">{{ monthDisplayLabel }} 预算消耗节奏</h2>
+        <NuxtLink
+          to="/budgets"
+          class="inline-flex items-center gap-0.5 text-xs font-semibold text-[var(--zest-primary)] hover:underline whitespace-nowrap"
+        >
+          <span>调整预算</span>
+          <ChevronRight class="w-3.5 h-3.5" />
+        </NuxtLink>
+      </div>
       <ChartsBudgetPaceChart :data="budgetPace" />
     </UiCard>
   </div>

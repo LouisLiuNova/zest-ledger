@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatFenToYuan } from '@zest/shared';
+import { ChevronRight } from 'lucide-vue-next';
 import { CalendarHeatmap } from 'vue3-calendar-heatmap';
 import 'vue3-calendar-heatmap/dist/style.css';
 import 'tippy.js/dist/tippy.css';
@@ -13,12 +14,14 @@ const props = defineProps<{
     maxDayAmount: number;
     days: Array<{ date: string; amount: number; count: number }>;
   } | null;
+  accountId?: string;
 }>();
 
 const { displayAmount, masked } = usePrivacyMask();
 const { resolvedDark } = useTheme();
 const scrollContainerRef = ref<HTMLElement | null>(null);
 const activeQuarter = ref<number>(Math.min(4, Math.floor(new Date().getMonth() / 3) + 1));
+const selectedDay = ref<{ date: string; amount: number; count: number } | null>(null);
 
 const heatmapValues = computed(() =>
   (props.data?.days ?? []).map((d) => ({
@@ -43,15 +46,22 @@ const cnLocale = {
   more: '多',
 };
 
+const QUARTER_RATIOS: Record<number, number> = {
+  1: 0,
+  2: 0.28,
+  3: 0.65,
+  4: 1,
+};
+
 function scrollToQuarter(quarter: number, smooth = true) {
   activeQuarter.value = quarter;
   const el = scrollContainerRef.value;
   if (!el) return;
   const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
   if (maxScroll <= 0) return;
-  const ratio = (quarter - 1) / 3;
+  const ratio = QUARTER_RATIOS[quarter] ?? 0;
   el.scrollTo({
-    left: Math.round(maxScroll * ratio),
+    left: quarter === 1 ? 0 : Math.round(maxScroll * ratio),
     behavior: smooth ? 'smooth' : 'auto',
   });
 }
@@ -66,14 +76,40 @@ function autoScrollToLatest() {
   });
 }
 
-watch(() => props.data?.year, autoScrollToLatest);
+watch(
+  () => props.data?.year,
+  () => {
+    selectedDay.value = null;
+    autoScrollToLatest();
+  },
+);
 onMounted(autoScrollToLatest);
 
-function formatHeatmapTooltip(item: { date: Date; count?: number }) {
-  const dt = item.date;
-  const dateStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
+function toLocalDateStr(dt: Date): string {
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
     dt.getDate(),
   ).padStart(2, '0')}`;
+}
+
+function handleDayClick(item: { date?: Date; count?: number }) {
+  if (!item?.date) return;
+  const dateStr = toLocalDateStr(item.date);
+  const found = props.data?.days.find((d) => d.date === dateStr);
+  selectedDay.value = found ?? { date: dateStr, amount: item.count ?? 0, count: 0 };
+}
+
+const selectedDayTxLink = computed(() => {
+  if (!selectedDay.value) return '/transactions';
+  const query: Record<string, string> = {
+    startDate: selectedDay.value.date,
+    endDate: selectedDay.value.date,
+  };
+  if (props.accountId) query.accountId = props.accountId;
+  return { path: '/transactions', query };
+});
+
+function formatHeatmapTooltip(item: { date: Date; count?: number }) {
+  const dateStr = toLocalDateStr(item.date);
   if (!item.count) return `${dateStr} · 无消费`;
   return masked.value ? `${dateStr} · 消费 ¥••••` : `${dateStr} · 消费 ¥${formatFenToYuan(item.count)}`;
 }
@@ -129,7 +165,34 @@ function formatHeatmapTooltip(item: { date: Date; count?: number }) {
         :locale="cnLocale"
         :tooltip="true"
         :tooltip-formatter="formatHeatmapTooltip"
+        @day-click="handleDayClick"
       />
+    </div>
+
+    <!-- 点击热力图单日后的即时反馈与下钻入口 -->
+    <div
+      v-if="selectedDay"
+      class="px-3 py-2 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)] flex flex-wrap items-center justify-between gap-2 text-xs"
+      data-testid="heatmap-selected-day"
+    >
+      <div class="flex items-center gap-2 tabular-nums">
+        <span class="font-bold text-[var(--zest-fg)]">{{ selectedDay.date }}</span>
+        <span class="text-[var(--zest-fg-muted)]">
+          <template v-if="selectedDay.amount > 0">
+            消费 <strong class="text-[var(--zest-expense)]">{{ displayAmount(selectedDay.amount) }}</strong>
+            <span v-if="selectedDay.count > 0">（{{ selectedDay.count }} 笔）</span>
+          </template>
+          <template v-else>当日无消费</template>
+        </span>
+      </div>
+      <NuxtLink
+        :to="selectedDayTxLink"
+        class="inline-flex items-center gap-0.5 font-semibold text-[var(--zest-primary)] hover:underline whitespace-nowrap"
+        data-testid="heatmap-view-day-tx"
+      >
+        <span>查看当日流水</span>
+        <ChevronRight class="w-3.5 h-3.5" />
+      </NuxtLink>
     </div>
   </div>
 </template>

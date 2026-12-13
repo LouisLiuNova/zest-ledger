@@ -803,13 +803,35 @@ export function getTagsAndTopTransactions(
   const allAccs = dbCtx.db.select().from(accounts).all();
   const accMap = new Map(allAccs.map((a) => [a.id, a]));
 
-  const topTransactions = expenseRows.slice(0, options.topN).map((r) => {
+  const topRows = expenseRows.slice(0, options.topN);
+  const topIds = topRows.map((r) => r.id);
+  const topTagMap = new Map<string, string[]>();
+  if (topIds.length > 0) {
+    const topTagLinks = dbCtx.db
+      .select()
+      .from(transactionTags)
+      .where(and(inArray(transactionTags.transactionId, topIds), isNull(transactionTags.detachedAt)))
+      .all();
+    for (const l of topTagLinks) {
+      const arr = topTagMap.get(l.transactionId) ?? [];
+      arr.push(l.tagId);
+      topTagMap.set(l.transactionId, arr);
+    }
+  }
+
+  const topTransactions = topRows.map((r) => {
     const cat = r.categoryId ? catMap.get(r.categoryId) : undefined;
     return {
       id: r.id,
+      type: r.type,
       amount: r.amount,
+      feeAmount: r.feeAmount,
+      accountId: r.accountId,
+      targetAccountId: r.targetAccountId,
+      categoryId: r.categoryId,
       bizDate: r.bizDate,
       note: r.note,
+      tagIds: topTagMap.get(r.id) ?? [],
       accountName: accMap.get(r.accountId)?.name ?? '未知账户',
       categoryName: cat?.name ?? '未分类',
       categoryColor: cat?.color ?? '#64748B',

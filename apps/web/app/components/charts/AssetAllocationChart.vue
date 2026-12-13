@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatFenToYuan } from '@zest/shared';
 import type { EChartsCoreOption } from 'echarts/core';
+import { ChevronRight } from 'lucide-vue-next';
 
 const props = defineProps<{
   data: {
@@ -30,6 +31,28 @@ function readTokens() {
   };
 }
 
+function formatCompactFen(fen: number): string {
+  const yuan = fen / 100;
+  if (yuan >= 10000) {
+    return `¥${(yuan / 10000).toFixed(1).replace(/\.0$/, '')}万`;
+  }
+  return `¥${formatFenToYuan(fen)}`;
+}
+
+const accountRows = computed(() => {
+  if (!props.data) return [];
+  const total = Math.max(1, props.data.totalPositiveAssets);
+  return props.data.tree
+    .flatMap((grp) =>
+      grp.children.map((acc) => ({
+        ...acc,
+        groupName: grp.name,
+        pct: Math.round((acc.value / total) * 100),
+      })),
+    )
+    .sort((a, b) => b.value - a.value);
+});
+
 const option = computed<EChartsCoreOption | null>(() => {
   if (!props.data || props.data.tree.length === 0) return null;
   void themeStyle.value;
@@ -37,6 +60,20 @@ const option = computed<EChartsCoreOption | null>(() => {
   void resolvedDark.value;
   const t = readTokens();
   const total = Math.max(1, props.data.totalPositiveAssets);
+
+  const leafLabel = {
+    show: true,
+    position: 'insideTopLeft' as const,
+    fontSize: 11,
+    lineHeight: 15,
+    color: '#FFFFFF',
+    overflow: 'truncate' as const,
+    formatter: (p: { name: string; value: number }) => {
+      const ratio = (p.value ?? 0) / total;
+      if (ratio < 0.04) return '';
+      return masked.value ? `${p.name}` : `${p.name}\n${formatCompactFen(p.value ?? 0)}`;
+    },
+  };
 
   return {
     tooltip: {
@@ -53,16 +90,7 @@ const option = computed<EChartsCoreOption | null>(() => {
         bottom: 4,
         left: 2,
         right: 2,
-        label: {
-          show: true,
-          fontSize: 12,
-          color: '#FFFFFF',
-          formatter: (p: { name: string; value: number }) => {
-            const ratio = (p.value ?? 0) / total;
-            if (ratio < 0.08) return '';
-            return masked.value ? `${p.name}` : `${p.name}\n¥${formatFenToYuan(p.value ?? 0)}`;
-          },
-        },
+        label: leafLabel,
         levels: [
           {
             upperLabel: { show: false },
@@ -71,7 +99,7 @@ const option = computed<EChartsCoreOption | null>(() => {
           {
             upperLabel: {
               show: true,
-              height: 24,
+              height: 22,
               fontSize: 11,
               fontWeight: 600,
               color: t.fg,
@@ -82,6 +110,7 @@ const option = computed<EChartsCoreOption | null>(() => {
             itemStyle: { borderColor: t.surface, borderWidth: 2, gapWidth: 4, borderRadius: 8 },
           },
           {
+            label: leafLabel,
             itemStyle: { borderColor: t.surface, borderWidth: 1, gapWidth: 2, borderRadius: 6 },
           },
         ],
@@ -102,9 +131,9 @@ const option = computed<EChartsCoreOption | null>(() => {
 
 <template>
   <div class="space-y-3">
-    <ChartsEChartCanvas :option="option" height-class="h-60" empty-text="暂无正资产分布数据" />
+    <ChartsEChartCanvas :option="option" height-class="h-56 sm:h-60" empty-text="暂无正资产分布数据" />
 
-    <!-- 分组资产构成清单，补充小额账户细节（避免树图窄块截断） -->
+    <!-- 分组汇总胶囊 -->
     <div v-if="data && data.tree.length > 0" class="flex flex-wrap gap-2 pt-1">
       <div
         v-for="grp in data.tree"
@@ -117,6 +146,27 @@ const option = computed<EChartsCoreOption | null>(() => {
           {{ Math.round((grp.value / Math.max(1, data.totalPositiveAssets)) * 100) }}%
         </span>
       </div>
+    </div>
+
+    <!-- 账户明细列表（补全窄屏小块可读性与下钻至对应账户流水） -->
+    <div v-if="accountRows.length > 0" class="divide-y divide-[var(--zest-border)] rounded-[var(--zest-radius-control)] bg-[var(--zest-surface)] border border-[var(--zest-border)]/70">
+      <NuxtLink
+        v-for="acc in accountRows"
+        :key="acc.id"
+        :to="`/transactions?accountId=${acc.id}`"
+        class="px-3 py-2 flex items-center justify-between gap-2 text-xs hover:bg-[var(--zest-surface-2)]/60 transition-colors"
+      >
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" :style="{ backgroundColor: acc.color }" />
+          <span class="font-semibold truncate text-[var(--zest-fg)]">{{ acc.name }}</span>
+          <span class="text-[11px] text-[var(--zest-fg-muted)] shrink-0">{{ acc.groupName }}</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0 tabular-nums">
+          <span class="font-bold text-[var(--zest-fg)]">{{ displayAmount(acc.value) }}</span>
+          <span class="text-[11px] text-[var(--zest-fg-muted)]">{{ acc.pct }}%</span>
+          <ChevronRight class="w-3.5 h-3.5 text-[var(--zest-fg-muted)]/60" />
+        </div>
+      </NuxtLink>
     </div>
   </div>
 </template>

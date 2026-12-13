@@ -44,6 +44,13 @@ const flowSummary = computed(() => {
   return { totalIn, totalOut, savings: totalIn - totalOut, expensePct, savingsPct };
 });
 
+const chartHeightClass = computed(() => {
+  const count = props.data?.nodes.length ?? 0;
+  if (count <= 5) return isCompact.value ? 'h-44' : 'h-56';
+  if (count <= 8) return isCompact.value ? 'h-52' : 'h-64';
+  return isCompact.value ? 'h-60' : 'h-72';
+});
+
 const option = computed<EChartsCoreOption | null>(() => {
   if (!props.data || props.data.nodes.length === 0 || props.data.links.length === 0) return null;
   void themeStyle.value;
@@ -67,12 +74,12 @@ const option = computed<EChartsCoreOption | null>(() => {
     series: [
       {
         type: 'sankey',
-        left: compact ? 8 : 12,
-        right: compact ? 74 : 118,
-        top: 12,
-        bottom: 12,
+        left: compact ? 6 : 12,
+        right: compact ? 68 : 118,
+        top: 10,
+        bottom: 10,
         nodeWidth: compact ? 10 : 14,
-        nodeGap: compact ? 10 : 14,
+        nodeGap: compact ? 8 : 14,
         layoutIterations: 32,
         emphasis: { focus: 'adjacency' },
         lineStyle: {
@@ -84,7 +91,12 @@ const option = computed<EChartsCoreOption | null>(() => {
           fontSize: compact ? 11 : 12,
           color: labelColor,
           overflow: 'truncate',
-          width: compact ? 66 : 110,
+          width: compact ? 62 : 110,
+          formatter: (p: { name?: string }) => {
+            const raw = p.name ?? '';
+            if (!compact) return raw;
+            return raw.replace(/^(收入|支出)·/, '');
+          },
           textBorderWidth: 0,
           textShadowBlur: 0,
         },
@@ -127,7 +139,7 @@ const option = computed<EChartsCoreOption | null>(() => {
 
     <ChartsEChartCanvas
       :option="option"
-      :height-class="isCompact ? 'h-64' : 'h-72'"
+      :height-class="chartHeightClass"
       empty-text="该时段暂无收支流向数据"
     />
   </div>

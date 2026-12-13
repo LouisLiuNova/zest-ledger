@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatFenToYuan } from '@zest/shared';
 import type { EChartsCoreOption } from 'echarts/core';
-import { ArrowLeft } from 'lucide-vue-next';
+import { ArrowLeft, ChevronRight } from 'lucide-vue-next';
 
 export interface CategoryBreakdownItem {
   categoryId: string;
@@ -28,12 +28,37 @@ const props = defineProps<{
     total: number;
     items: CategoryBreakdownItem[];
   } | null;
+  startDate?: string;
+  endDate?: string;
+  accountId?: string;
 }>();
 
+const router = useRouter();
 const { displayAmount, masked } = usePrivacyMask();
 const { categories } = useLedgerData();
 const selectedParent = ref<CategoryBreakdownItem | null>(null);
 const replayCounter = ref(0);
+
+function buildTransactionsRoute(categoryId?: string) {
+  const query: Record<string, string> = {};
+  if (props.startDate) query.startDate = props.startDate;
+  if (props.endDate) query.endDate = props.endDate;
+  if (props.data?.type) query.type = props.data.type;
+  if (props.accountId) query.accountId = props.accountId;
+  if (categoryId && categoryId !== 'uncategorized') query.categoryId = categoryId;
+  return { path: '/transactions', query };
+}
+
+function handleCategoryRowClick(item: { categoryId: string; children?: unknown[] }) {
+  if (!selectedParent.value) {
+    const asParent = item as CategoryBreakdownItem;
+    if (asParent.children && asParent.children.length > 0) {
+      selectedParent.value = asParent;
+      return;
+    }
+  }
+  void router.push(buildTransactionsRoute(item.categoryId));
+}
 
 function resolveIcon(catId: string, provided?: string) {
   if (provided) return provided;
@@ -99,16 +124,26 @@ const chartOption = computed<EChartsCoreOption | null>(() => {
 });
 
 function handleSliceClick(params: unknown) {
-  if (selectedParent.value || !props.data) return;
   const p = params as { data?: { categoryId?: string } };
-  const found = props.data.items.find((i) => i.categoryId === p.data?.categoryId);
-  if (found) selectedParent.value = found;
+  if (!props.data || !p.data?.categoryId) return;
+  if (!selectedParent.value) {
+    const found = props.data.items.find((i) => i.categoryId === p.data?.categoryId);
+    if (found) {
+      if (found.children && found.children.length > 0) {
+        selectedParent.value = found;
+      } else {
+        void router.push(buildTransactionsRoute(found.categoryId));
+      }
+    }
+    return;
+  }
+  void router.push(buildTransactionsRoute(p.data.categoryId));
 }
 </script>
 
 <template>
   <div class="space-y-4">
-    <div class="flex items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <button
           v-if="selectedParent"
@@ -120,12 +155,23 @@ function handleSliceClick(params: unknown) {
           <span>返回上级</span>
         </button>
         <span class="text-xs font-medium text-[var(--zest-fg-muted)]">
-          {{ selectedParent ? `${selectedParent.name} · 二级明细` : '一级分类占比' }}
+          {{ selectedParent ? `${selectedParent.name} · 二级明细` : '一级分类占比（点击下钻）' }}
         </span>
       </div>
-      <span class="text-sm font-bold tabular-nums">
-        {{ displayAmount(selectedParent ? selectedParent.amount : data?.total ?? 0) }}
-      </span>
+      <div class="flex items-center gap-2.5">
+        <NuxtLink
+          v-if="selectedParent"
+          :to="buildTransactionsRoute(selectedParent.categoryId)"
+          class="inline-flex items-center gap-0.5 text-xs font-semibold text-[var(--zest-primary)] hover:underline whitespace-nowrap"
+          data-testid="breakdown-parent-tx-link"
+        >
+          <span>查看流水</span>
+          <ChevronRight class="w-3.5 h-3.5" />
+        </NuxtLink>
+        <span class="text-sm font-bold tabular-nums">
+          {{ displayAmount(selectedParent ? selectedParent.amount : data?.total ?? 0) }}
+        </span>
+      </div>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
@@ -142,10 +188,11 @@ function handleSliceClick(params: unknown) {
           v-for="item in activeList"
           :key="item.categoryId"
           type="button"
+          :data-testid="`breakdown-item-${item.categoryId}`"
           class="w-full text-left p-2.5 zest-control bg-[var(--zest-surface)] hover:bg-[var(--zest-surface-2)] space-y-1.5 cursor-pointer transition-colors"
-          @click="!selectedParent && (selectedParent = item as CategoryBreakdownItem)"
+          @click="handleCategoryRowClick(item)"
         >
-          <div class="flex items-center justify-between text-xs">
+          <div class="flex items-center justify-between gap-2 text-xs">
             <span class="font-semibold flex items-center gap-2 min-w-0">
               <UiCategoryIcon
                 :icon="resolveIcon(item.categoryId, item.icon)"
@@ -156,8 +203,9 @@ function handleSliceClick(params: unknown) {
               <span class="truncate">{{ item.name }}</span>
               <span class="text-[var(--zest-fg-muted)] shrink-0">({{ item.count }}笔)</span>
             </span>
-            <span class="font-bold tabular-nums shrink-0">
-              {{ displayAmount(item.amount) }} · {{ Math.round(item.ratio * 100) }}%
+            <span class="font-bold tabular-nums shrink-0 flex items-center gap-1">
+              <span>{{ displayAmount(item.amount) }} · {{ Math.round(item.ratio * 100) }}%</span>
+              <ChevronRight class="w-3.5 h-3.5 text-[var(--zest-fg-muted)]/70 shrink-0" />
             </span>
           </div>
           <div class="h-1.5 rounded-full bg-[var(--zest-surface-2)] overflow-hidden">
