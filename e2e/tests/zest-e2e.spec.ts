@@ -307,10 +307,25 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await undoBtn.click();
     await expect(page.getByText('已撤回该笔记录')).toBeVisible();
 
-    // 4. 验证待确认周期账单核对入账
+    // 4. 验证待确认周期账单核对入账 + 周期规则表单分类层级有序且切换收支类型自动联动
     await page.goto('/budgets');
     await page.getByRole('radio', { name: /周期记账/ }).click();
     await expect(page.getByTestId('pending-recurring-item').first()).toBeVisible();
+    await page.getByRole('button', { name: '新建周期规则' }).click();
+    const ruleCatTrigger = page.getByRole('combobox', { name: '分类' });
+    await ruleCatTrigger.click();
+    const ruleCatOptions = await page
+      .getByRole('option')
+      .evaluateAll((els) => els.map((el) => (el.textContent || '').trim()));
+    expect(ruleCatOptions[0]).toBe('餐饮美食');
+    expect(ruleCatOptions[1]).toContain('三餐外卖');
+    await page.keyboard.press('Escape');
+    // 切换交易类型为收入后，分类自动联动切换为收入一级分类「工资薪酬」
+    await page.getByRole('combobox', { name: '交易类型' }).click();
+    await page.getByRole('option', { name: '收入', exact: true }).click();
+    await expect(ruleCatTrigger).toContainText('工资薪酬');
+    await page.getByRole('button', { name: '取消' }).click();
+
     await page.getByRole('button', { name: '核对入账' }).first().click();
     await page.getByRole('button', { name: '确认入账', exact: true }).click();
 
@@ -376,7 +391,7 @@ test.describe('Zest 轻柚 full E2E verification', () => {
       await page.keyboard.press('Escape');
     }
 
-    // 7. 窄屏 & 编辑闭环回归：新建二级分类 -> 残留交通出行未保存关闭 -> 整行编辑回显 -> 390/360 保存按钮首屏可见 -> 删除二次确认与撤回 -> 统计下钻
+    // 7. 窄屏 & 分类顺序稳定性 & 一级直选防误覆写 & 编辑闭环回归
     const regNote = isMobile ? '回归拿铁移动' : '回归拿铁桌面';
     await page.goto('/');
     if (isMobile) {
@@ -386,8 +401,39 @@ test.describe('Zest 轻柚 full E2E verification', () => {
       await page.keyboard.press('n');
     }
     await expect(panel).toBeVisible();
+
+    // 7.1 记录主宫格初始固定顺序，并验证：再点已选一级仅折叠不覆写子类 + 显式「通用（仅一级）」可切回一级
+    const getParentGridIds = () =>
+      panel
+        .locator('[data-testid^="cat-btn-"]')
+        .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
+    const initialGridOrder = await getParentGridIds();
+    expect(initialGridOrder[0]).toBe('cat-btn-cat_exp_food');
+    expect(initialGridOrder[1]).toBe('cat-btn-cat_exp_transport');
+
+    // 上一步记过咖啡奶茶，此时应精准默认预选「餐饮美食 › 咖啡奶茶」且展开二级条
+    await expect(page.getByTestId('cat-child-cat_exp_food_coffee')).toBeVisible();
+    await expect(page.getByTestId('cat-child-cat_exp_food_coffee')).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
+
+    // 再次点击当前已选的一级分类「餐饮美食」：仅收起二级条，不应将已选「咖啡奶茶」误覆写回一级
     await page.getByTestId('cat-btn-cat_exp_food').click();
+    await expect(page.getByTestId('cat-child-cat_exp_food_coffee')).toBeHidden();
+    await expect(page.getByTestId('quick-add-selected-category')).toContainText('咖啡奶茶');
+
+    // 再次点击展开，点选「通用（仅一级）」应明确切回一级「餐饮美食」，再选回「咖啡奶茶」提交
+    await page.getByTestId('cat-btn-cat_exp_food').click();
+    await expect(page.getByTestId('cat-parent-direct-cat_exp_food')).toBeVisible();
+    await page.getByTestId('cat-parent-direct-cat_exp_food').click();
+    await expect(page.getByTestId('cat-parent-direct-cat_exp_food')).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
+    await expect(page.getByTestId('quick-add-selected-category')).not.toContainText('咖啡奶茶');
     await page.getByTestId('cat-child-cat_exp_food_coffee').click();
+
     for (const ch of ['3', '3', '.', '5']) {
       await panel.getByRole('button', { name: ch, exact: true }).click();
     }
@@ -395,13 +441,35 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await page.getByTestId('quick-add-submit').click();
     await expect(panel).toBeHidden();
 
-    // 故意先打开一次选择「交通出行」然后不保存直接关闭（复现 C3 状态残留）
+    // 7.2 用靠后的一级分类「人情往来」直接记一笔并撤回，验证主宫格顺序绝对稳定不跳动
     if (isMobile) {
       await page.getByTestId('mobile-quick-add-btn').click();
     } else {
       await page.keyboard.press('n');
     }
     await expect(panel).toBeVisible();
+    await page.getByTestId('cat-btn-cat_exp_social').click();
+    await expect(page.getByTestId('cat-parent-direct-cat_exp_social')).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
+    for (const ch of ['5', '0']) {
+      await panel.getByRole('button', { name: ch, exact: true }).click();
+    }
+    await page.getByTestId('quick-add-submit').click();
+    await expect(panel).toBeHidden();
+    await page.getByRole('button', { name: '撤回' }).last().click();
+    await expect(page.getByText('已撤回该笔记录')).toBeVisible();
+
+    // 再次打开记一笔面板，核对主宫格固定顺序与初始 100% 一致（人情往来未被置顶）
+    if (isMobile) {
+      await page.getByTestId('mobile-quick-add-btn').click();
+    } else {
+      await page.keyboard.press('n');
+    }
+    await expect(panel).toBeVisible();
+    expect(await getParentGridIds()).toEqual(initialGridOrder);
+    // 故意选择「交通出行」然后不保存直接关闭（复现 C3 状态残留）
     await page.getByTestId('cat-btn-cat_exp_transport').click();
     await page.getByRole('button', { name: '关闭面板' }).click();
     await expect(panel).toBeHidden();
