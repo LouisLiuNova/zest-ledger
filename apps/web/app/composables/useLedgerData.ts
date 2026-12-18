@@ -32,6 +32,8 @@ export interface CategoryItem {
   color: string;
   sortOrder: number;
   isArchived: boolean;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 export interface TagItem {

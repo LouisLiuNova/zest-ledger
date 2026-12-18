@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sortChildCategories, sortTopCategories } from '@zest/shared';
 import type { CategoryItem } from '~/composables/useLedgerData';
 import { ICON_CATALOG } from '~/utils/iconCatalog';
 import {
@@ -33,9 +34,10 @@ const COLOR_PRESETS = [
 ];
 
 const topCategories = computed(() =>
-  categories.value
-    .filter((c) => c.type === catTypeTab.value && !c.parentId && (showArchived.value || !c.isArchived))
-    .sort((a, b) => a.sortOrder - b.sortOrder),
+  sortTopCategories(categories.value, {
+    type: catTypeTab.value,
+    includeArchived: showArchived.value,
+  }),
 );
 
 const activeParent = computed(
@@ -43,9 +45,9 @@ const activeParent = computed(
 );
 
 function getChildCategories(parentId: string) {
-  return categories.value
-    .filter((c) => c.parentId === parentId && (showArchived.value || !c.isArchived))
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+  return sortChildCategories(categories.value, parentId, {
+    includeArchived: showArchived.value,
+  });
 }
 
 watch(
@@ -82,9 +84,8 @@ const filteredIcons = computed(() => {
 
 const parentSelectOptions = computed(() => [
   { value: '', label: '设为一级大类' },
-  ...categories.value
-    .filter((c) => c.type === catTypeTab.value && !c.parentId && !c.isArchived && c.id !== editingCat.value?.id)
-    .sort((a, b) => a.sortOrder - b.sortOrder)
+  ...sortTopCategories(categories.value, { type: catTypeTab.value })
+    .filter((c) => c.id !== editingCat.value?.id)
     .map((p) => ({ value: p.id, label: `归属于：${p.name}` })),
 ]);
 
@@ -130,7 +131,6 @@ async function saveCategory() {
         name,
         icon: catForm.icon,
         color: catForm.color,
-        sortOrder: 999,
       });
       if (!catForm.parentId) {
         selectedParentId.value = res.item.id;
@@ -153,7 +153,35 @@ async function moveCategory(idx: number, delta: -1 | 1) {
   list[idx] = swap;
   list[targetIdx] = current;
 
-  const items = list.map((item, i) => ({ id: item.id, sortOrder: (i + 1) * 10 }));
+  // 若当前隐藏了已归档分类，将其追加到编号末尾，防止 sortOrder 碰撞
+  const visibleIds = new Set(list.map((item) => item.id));
+  const hiddenSiblings = sortTopCategories(categories.value, {
+    type: catTypeTab.value,
+    includeArchived: true,
+  }).filter((item) => !visibleIds.has(item.id));
+  const fullOrder = [...list, ...hiddenSiblings];
+
+  const items = fullOrder.map((item, i) => ({ id: item.id, sortOrder: (i + 1) * 10 }));
+  await api.put('/api/v1/categories/reorder', { items });
+  await loadCategories(true);
+}
+
+async function moveChildCategory(parentId: string, idx: number, delta: -1 | 1) {
+  const list = [...getChildCategories(parentId)];
+  const targetIdx = idx + delta;
+  if (targetIdx < 0 || targetIdx >= list.length) return;
+  const current = list[idx]!;
+  const swap = list[targetIdx]!;
+  list[idx] = swap;
+  list[targetIdx] = current;
+
+  const visibleIds = new Set(list.map((item) => item.id));
+  const hiddenSiblings = sortChildCategories(categories.value, parentId, {
+    includeArchived: true,
+  }).filter((item) => !visibleIds.has(item.id));
+  const fullOrder = [...list, ...hiddenSiblings];
+
+  const items = fullOrder.map((item, i) => ({ id: item.id, sortOrder: (i + 1) * 10 }));
   await api.put('/api/v1/categories/reorder', { items });
   await loadCategories(true);
 }
@@ -381,7 +409,7 @@ async function handleSeedDefaults() {
 
         <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div
-            v-for="child in getChildCategories(activeParent.id)"
+            v-for="(child, childIdx) in getChildCategories(activeParent.id)"
             :key="child.id"
             class="p-2.5 zest-control bg-[var(--zest-surface-2)]/45 flex items-center justify-between gap-2"
             :class="child.isArchived ? 'opacity-55' : ''"
@@ -397,6 +425,24 @@ async function handleSeedDefaults() {
             </div>
 
             <div class="flex items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                class="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-[var(--zest-surface)] text-[var(--zest-fg-muted)] cursor-pointer disabled:opacity-30"
+                :disabled="childIdx === 0"
+                aria-label="上移二级分类"
+                @click="moveChildCategory(activeParent.id, childIdx, -1)"
+              >
+                <ArrowUp class="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                class="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-[var(--zest-surface)] text-[var(--zest-fg-muted)] cursor-pointer disabled:opacity-30"
+                :disabled="childIdx === getChildCategories(activeParent.id).length - 1"
+                aria-label="下移二级分类"
+                @click="moveChildCategory(activeParent.id, childIdx, 1)"
+              >
+                <ArrowDown class="w-3.5 h-3.5" />
+              </button>
               <button
                 type="button"
                 class="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-[var(--zest-surface)] text-[var(--zest-fg-muted)] cursor-pointer"

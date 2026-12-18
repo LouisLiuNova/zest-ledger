@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { evaluateExpressionToFen, fenToInputString } from '@zest/shared';
+import { buildCategoryTreeOptions, evaluateExpressionToFen, fenToInputString } from '@zest/shared';
 import type { TemplateItem } from '~/composables/useLedgerData';
 import { Pencil, Plus, Trash2, Zap } from 'lucide-vue-next';
 
@@ -29,12 +29,26 @@ const transferTargetAccounts = computed(() =>
   activeAccountsList.value.filter((a) => a.id !== tplForm.accountId),
 );
 
+const categoryOptions = computed(() => {
+  if (tplForm.type === 'transfer') return [];
+  return buildCategoryTreeOptions(categories.value, {
+    type: tplForm.type,
+    preserveIds: editingTplId.value && tplForm.categoryId ? [tplForm.categoryId] : [],
+  });
+});
+
 watch(
   () => [tplForm.type, tplForm.accountId] as const,
   ([nextType, nextAccountId]) => {
     if (nextType === 'transfer' && (!tplForm.targetAccountId || tplForm.targetAccountId === nextAccountId)) {
       tplForm.targetAccountId =
         activeAccountsList.value.find((a) => a.id !== nextAccountId)?.id ?? '';
+    }
+    if (nextType !== 'transfer') {
+      const valid = categoryOptions.value.some((opt) => opt.value === tplForm.categoryId);
+      if (!valid) {
+        tplForm.categoryId = categoryOptions.value[0]?.value ?? '';
+      }
     }
     if (tplFormError.value) tplFormError.value = '';
   },
@@ -45,13 +59,6 @@ watch(
   () => {
     if (tplFormError.value && tplForm.name.trim()) tplFormError.value = '';
   },
-);
-
-const categoryOptions = computed(() =>
-  categories.value
-    .filter((x) => x.type === tplForm.type && !x.isArchived)
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((c) => ({ value: c.id, label: c.name })),
 );
 
 const TYPE_LABELS: Record<string, string> = {

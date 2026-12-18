@@ -1,4 +1,9 @@
-import { getTodayBizDate, fenToInputString } from '@zest/shared';
+import {
+  compareCategories,
+  fenToInputString,
+  getTodayBizDate,
+  sortTopCategories,
+} from '@zest/shared';
 import type { TemplateItem } from './useLedgerData';
 
 export interface QuickAddDraft {
@@ -72,12 +77,8 @@ export function useQuickAdd() {
 
   function recordCategoryUse(catId: string) {
     if (!catId) return;
-    const cat = categories.value.find((c) => c.id === catId);
-    const toAdd = cat?.parentId ? [catId, cat.parentId] : [catId];
-    const next = [...toAdd, ...recentCategoryIds.value.filter((c) => !toAdd.includes(c))].slice(
-      0,
-      12,
-    );
+    // 仅记录真实选用的分类 ID（倒序去重），用于下次打开记账面板时的默认初始预选，不改变主宫格固定顺序
+    const next = [catId, ...recentCategoryIds.value.filter((c) => c !== catId)].slice(0, 12);
     recentCategoryIds.value = next;
     if (import.meta.client) {
       try {
@@ -131,11 +132,13 @@ export function useQuickAdd() {
         : matchingActiveCats;
 
       if (!matchingAllCats.some((c) => c.id === draft.value.categoryId)) {
-        const preferred =
-          matchingActiveCats.find((c) => recentCategoryIds.value.includes(c.id)) ??
-          matchingActiveCats.find((c) => !c.parentId) ??
-          matchingActiveCats[0];
-        draft.value.categoryId = preferred?.id ?? '';
+        const activeMap = new Map(matchingActiveCats.map((c) => [c.id, c]));
+        const recentPreferred = recentCategoryIds.value
+          .map((id) => activeMap.get(id))
+          .find((c): c is NonNullable<typeof c> => Boolean(c));
+        const firstTop = sortTopCategories(matchingActiveCats, { type })[0];
+        const fallback = [...matchingActiveCats].sort(compareCategories)[0];
+        draft.value.categoryId = (recentPreferred ?? firstTop ?? fallback)?.id ?? '';
       }
     }
   }

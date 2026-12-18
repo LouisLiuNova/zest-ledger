@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getCurrentYearMonth, getMonthBounds } from '@zest/shared';
+import { buildCategoryTreeOptions, getCurrentYearMonth, getMonthBounds } from '@zest/shared';
 import {
   CalendarDays,
   List,
@@ -89,26 +89,16 @@ const accountFilterOptions = computed(() => [
 ]);
 
 const categoryFilterOptions = computed(() => {
-  const opts: Array<{ value: string; label: string }> = [{ value: '', label: '全部分类' }];
-  const parents = categories.value
-    .filter((c) => !c.parentId)
-    .sort((a, b) => a.sortOrder - b.sortOrder);
-  for (const p of parents) {
-    opts.push({
-      value: p.id,
-      label: p.isArchived ? `${p.name} (已归档)` : p.name,
-    });
-    const children = categories.value
-      .filter((c) => c.parentId === p.id)
-      .sort((a, b) => a.sortOrder - b.sortOrder);
-    for (const ch of children) {
-      opts.push({
-        value: ch.id,
-        label: `${p.name} · ${ch.name}${ch.isArchived ? ' (已归档)' : ''}`,
-      });
-    }
-  }
-  return opts;
+  const typeScope =
+    filterType.value === 'expense' || filterType.value === 'income' ? filterType.value : 'all';
+  return [
+    { value: '', label: '全部分类' },
+    ...buildCategoryTreeOptions(categories.value, {
+      type: typeScope,
+      includeArchived: true,
+      includeSectionHeaders: typeScope === 'all',
+    }),
+  ];
 });
 
 const tagFilterOptions = computed(() => [
@@ -271,6 +261,20 @@ watch(
     if (nextQ !== filterQuery.value) filterQuery.value = nextQ;
   },
 );
+
+watch(filterType, (nextType) => {
+  if (!filterCategoryId.value) return;
+  if (nextType === 'transfer' || nextType === 'balance_adjustment') {
+    filterCategoryId.value = '';
+    return;
+  }
+  if (nextType === 'expense' || nextType === 'income') {
+    const selectedCat = categories.value.find((c) => c.id === filterCategoryId.value);
+    if (selectedCat && selectedCat.type !== nextType) {
+      filterCategoryId.value = '';
+    }
+  }
+});
 
 watch([filterStartDate, filterEndDate, filterType, filterAccountId, filterCategoryId, filterTagId], () => {
   void fetchTransactions(false);

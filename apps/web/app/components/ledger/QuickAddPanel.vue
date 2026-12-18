@@ -3,6 +3,8 @@ import {
   evaluateExpressionToFen,
   evaluateExpressionToYuanString,
   hasPendingOperator,
+  sortChildCategories,
+  sortTopCategories,
 } from '@zest/shared';
 import {
   ArrowLeftRight,
@@ -25,7 +27,6 @@ const {
   submitting,
   errorMsg,
   draft,
-  recentCategoryIds,
   openQuickAdd,
   applyTemplate,
   resetForNextEntry,
@@ -92,32 +93,30 @@ const visibleAccounts = computed(() => {
 
 const parentCategories = computed(() => {
   if (draft.value.type === 'transfer') return [];
-  const tops = categories.value.filter(
-    (c) =>
-      c.type === draft.value.type &&
-      !c.parentId &&
-      (!c.isArchived || (Boolean(draft.value.editingId) && c.id === selectedParentId.value)),
-  );
-  // 高频近期分类智能置顶
-  return [...tops].sort((a, b) => {
-    const idxA = recentCategoryIds.value.indexOf(a.id);
-    const idxB = recentCategoryIds.value.indexOf(b.id);
-    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-    if (idxA !== -1) return -1;
-    if (idxB !== -1) return 1;
-    return a.sortOrder - b.sortOrder;
+  return sortTopCategories(categories.value, {
+    type: draft.value.type,
+    preserveIds:
+      draft.value.editingId && selectedParentId.value ? [selectedParentId.value] : [],
   });
 });
 
 function getChildren(parentId: string) {
-  return categories.value
-    .filter(
-      (c) =>
-        c.parentId === parentId &&
-        (!c.isArchived || (Boolean(draft.value.editingId) && c.id === draft.value.categoryId)),
-    )
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+  return sortChildCategories(categories.value, parentId, {
+    preserveIds: draft.value.editingId && draft.value.categoryId ? [draft.value.categoryId] : [],
+  });
 }
+
+const expandedParent = computed(() =>
+  expandedParentId.value
+    ? categories.value.find((c) => c.id === expandedParentId.value) ?? null
+    : null,
+);
+
+const isSelectedDirectParentWithChildren = computed(() => {
+  const cat = selectedCategory.value;
+  if (!cat || cat.parentId) return false;
+  return getChildren(cat.id).length > 0;
+});
 
 const activeTags = computed(() =>
   tags.value.filter(
@@ -217,13 +216,23 @@ function swapTransferAccounts() {
 }
 
 function selectParentCategory(catId: string) {
-  draft.value.categoryId = catId;
   const children = getChildren(catId);
-  if (children.length > 0) {
-    expandedParentId.value = expandedParentId.value === catId ? null : catId;
-  } else {
-    expandedParentId.value = null;
+  // 再次点击当前已选中的一级分类：仅切换二级条展开/收起，不覆写已选中的二级分类
+  if (selectedParentId.value === catId) {
+    if (children.length > 0) {
+      expandedParentId.value = expandedParentId.value === catId ? null : catId;
+    } else {
+      expandedParentId.value = null;
+    }
+    return;
   }
+  // 切换至新一级分类：默认直选该一级分类，若有二级子类则展开供按需细分
+  draft.value.categoryId = catId;
+  expandedParentId.value = children.length > 0 ? catId : null;
+}
+
+function selectDirectParentCategory(parentId: string) {
+  draft.value.categoryId = parentId;
 }
 
 function selectChildCategory(childId: string) {
@@ -619,6 +628,12 @@ onMounted(() => {
                 <span class="text-xs font-semibold text-[var(--zest-fg)] truncate">
                   {{ selectedCategoryBreadcrumb }}
                 </span>
+                <span
+                  v-if="isSelectedDirectParentWithChildren"
+                  class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--zest-surface)] text-[var(--zest-fg-muted)] shrink-0"
+                >
+                  一级
+                </span>
               </div>
 
               <div class="flex items-baseline gap-1 shrink-0">
@@ -663,6 +678,7 @@ onMounted(() => {
                   type="button"
                   :data-testid="`cat-btn-${cat.id}`"
                   :data-selected="selectedParentId === cat.id ? 'true' : 'false'"
+                  :aria-expanded="getChildren(cat.id).length > 0 ? (expandedParentId === cat.id ? 'true' : 'false') : undefined"
                   class="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-[var(--zest-radius-control)] text-[11px] font-medium cursor-pointer transition-all min-h-[54px]"
                   :class="
                     selectedParentId === cat.id
@@ -676,13 +692,34 @@ onMounted(() => {
                 </button>
               </div>
 
-              <!-- 展开的二级子类条（含二级真实图标） -->
+              <!-- 展开的二级子类条（首位提供显式「通用（仅一级）」入口 + 各二级子类） -->
               <div
-                v-if="expandedParentId && getChildren(expandedParentId).length > 0"
+                v-if="expandedParent && getChildren(expandedParent.id).length > 0"
                 class="flex flex-wrap gap-1.5 p-2 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)]"
               >
                 <button
-                  v-for="child in getChildren(expandedParentId)"
+                  type="button"
+                  :data-testid="`cat-parent-direct-${expandedParent.id}`"
+                  :data-selected="draft.categoryId === expandedParent.id ? 'true' : 'false'"
+                  class="inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors"
+                  :class="
+                    draft.categoryId === expandedParent.id
+                      ? 'bg-[var(--zest-primary)] text-[var(--zest-primary-fg)] font-semibold'
+                      : 'bg-[var(--zest-surface)] text-[var(--zest-fg)] border border-dashed border-[var(--zest-border)] hover:bg-[var(--zest-primary-soft)]'
+                  "
+                  @click="selectDirectParentCategory(expandedParent.id)"
+                >
+                  <UiCategoryIcon
+                    :icon="expandedParent.icon"
+                    :color="expandedParent.color"
+                    :name="expandedParent.name"
+                    size="xs"
+                    :variant="draft.categoryId === expandedParent.id ? 'plain' : 'badge'"
+                  />
+                  <span>通用（仅一级）</span>
+                </button>
+                <button
+                  v-for="child in getChildren(expandedParent.id)"
                   :key="child.id"
                   type="button"
                   :data-testid="`cat-child-${child.id}`"

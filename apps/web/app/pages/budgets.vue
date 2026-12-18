@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import {
+  buildCategoryTreeOptions,
   evaluateExpressionToFen,
   fenToInputString,
   getCurrentYearMonth,
   getTodayBizDate,
+  sortTopCategories,
 } from '@zest/shared';
 import {
   BellRing,
@@ -112,10 +114,13 @@ const FREQUENCY_LABELS: Record<RecurringRule['frequency'], string> = {
 const showAllCategoryBudgets = ref(false);
 
 const topExpenseCategories = computed(() =>
-  categories.value
-    .filter((c) => !c.isArchived && c.type === 'expense' && !c.parentId)
-    .sort((a, b) => a.sortOrder - b.sortOrder),
+  sortTopCategories(categories.value, { type: 'expense' }),
 );
+
+const ruleCategoryOptions = computed(() => {
+  if (ruleForm.type === 'transfer') return [];
+  return buildCategoryTreeOptions(categories.value, { type: ruleForm.type });
+});
 
 const prioritizedCategories = computed(() => {
   const activeIds = new Set(budgetData.value.categories.map((b) => b.categoryId));
@@ -204,6 +209,12 @@ watch(
     if (nextType === 'transfer' && (!ruleForm.targetAccountId || ruleForm.targetAccountId === nextAccountId)) {
       ruleForm.targetAccountId =
         activeAccountsList.value.find((a) => a.id !== nextAccountId)?.id ?? '';
+    }
+    if (nextType !== 'transfer') {
+      const valid = ruleCategoryOptions.value.some((opt) => opt.value === ruleForm.categoryId);
+      if (!valid) {
+        ruleForm.categoryId = ruleCategoryOptions.value[0]?.value ?? '';
+      }
     }
     if (ruleFormError.value) ruleFormError.value = '';
   },
@@ -616,7 +627,7 @@ onMounted(async () => {
               v-model="ruleForm.categoryId"
               size="md"
               aria-label="分类"
-              :options="categories.filter((x) => x.type === ruleForm.type && !x.isArchived).map((c) => ({ value: c.id, label: c.name }))"
+              :options="ruleCategoryOptions"
             />
           </div>
           <div v-else class="space-y-1">

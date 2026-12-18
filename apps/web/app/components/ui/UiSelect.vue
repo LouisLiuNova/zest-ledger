@@ -15,6 +15,10 @@ import { Check, ChevronDown } from 'lucide-vue-next';
 export interface SelectOption {
   value: string;
   label: string;
+  triggerLabel?: string;
+  indent?: number;
+  emphasized?: boolean;
+  sectionHeader?: string;
 }
 
 const EMPTY_SENTINEL = '__ZEST_EMPTY__';
@@ -49,12 +53,16 @@ const normalizedOptions = computed(() =>
     rawValue: opt.value,
     value: opt.value === '' ? EMPTY_SENTINEL : opt.value,
     label: opt.label,
+    triggerLabel: opt.triggerLabel,
+    indent: opt.indent ?? 0,
+    emphasized: Boolean(opt.emphasized),
+    sectionHeader: opt.sectionHeader,
   })),
 );
 
 const currentLabel = computed(() => {
   const found = props.options.find((opt) => opt.value === model.value);
-  return found?.label ?? '';
+  return found?.triggerLabel ?? found?.label ?? '';
 });
 
 const triggerClass = computed(() => {
@@ -92,17 +100,28 @@ const triggerClass = computed(() => {
         class="z-[90] min-w-[var(--reka-select-trigger-width)] max-h-64 overflow-hidden zest-card zest-glass-surface !p-1 shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
       >
         <SelectViewport class="space-y-0.5 max-h-60 overflow-y-auto">
-          <SelectItem
-            v-for="opt in normalizedOptions"
-            :key="opt.value"
-            :value="opt.value"
-            class="relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-[calc(var(--zest-radius-control)-4px)] text-xs text-[var(--zest-fg)] cursor-pointer select-none outline-none data-[highlighted]:bg-[var(--zest-primary-soft)] data-[highlighted]:text-[var(--zest-primary)] data-[state=checked]:font-semibold"
-          >
-            <SelectItemText class="truncate">{{ opt.label }}</SelectItemText>
-            <SelectItemIndicator class="shrink-0 text-[var(--zest-primary)]">
-              <Check class="w-3.5 h-3.5" />
-            </SelectItemIndicator>
-          </SelectItem>
+          <template v-for="(opt, idx) in normalizedOptions" :key="opt.value">
+            <div
+              v-if="opt.sectionHeader"
+              class="px-2.5 pt-2 pb-1 text-[10px] font-bold tracking-wide text-[var(--zest-fg-muted)] select-none"
+              :class="idx > 0 ? 'mt-1 border-t border-[var(--zest-border)]/70' : ''"
+            >
+              {{ opt.sectionHeader }}
+            </div>
+            <SelectItem
+              :value="opt.value"
+              class="relative flex items-center justify-between gap-2 pr-2.5 py-2 rounded-[calc(var(--zest-radius-control)-4px)] text-xs text-[var(--zest-fg)] cursor-pointer select-none outline-none data-[highlighted]:bg-[var(--zest-primary-soft)] data-[highlighted]:text-[var(--zest-primary)] data-[state=checked]:font-semibold"
+              :class="[
+                opt.indent > 0 ? 'pl-5' : 'pl-2.5',
+                opt.emphasized ? 'font-semibold' : '',
+              ]"
+            >
+              <SelectItemText class="truncate">{{ opt.label }}</SelectItemText>
+              <SelectItemIndicator class="shrink-0 text-[var(--zest-primary)]">
+                <Check class="w-3.5 h-3.5" />
+              </SelectItemIndicator>
+            </SelectItem>
+          </template>
         </SelectViewport>
       </SelectContent>
     </SelectPortal>
