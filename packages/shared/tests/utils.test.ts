@@ -7,6 +7,8 @@ import {
 } from '../src/constants/index.js';
 import {
   advanceRecurringDate,
+  buildCategoryTreeOptions,
+  compareCategories,
   evaluateExpressionToFen,
   evaluateExpressionToYuanString,
   formatFenToYuan,
@@ -17,6 +19,8 @@ import {
   hasPendingOperator,
   listMonthsBack,
   parseYuanToFen,
+  sortChildCategories,
+  sortTopCategories,
   toBizDate,
 } from '../src/utils/index.js';
 
@@ -147,5 +151,68 @@ describe('theme palette helpers', () => {
     expect(normalizePaletteForStyle('glass', 'vapor_miami')).toBe('vapor_miami');
     expect(normalizePaletteForStyle('glass', 'matcha')).toBe('default');
     expect(normalizePaletteForStyle('candy', null)).toBe('default');
+  });
+});
+
+describe('category deterministic ordering utilities', () => {
+  const sampleCategories = [
+    { id: 'cat_inc_1', parentId: null, type: 'income', name: '工资薪酬', sortOrder: 10, createdAt: 100, isArchived: false },
+    { id: 'cat_exp_2', parentId: null, type: 'expense', name: '交通出行', sortOrder: 20, createdAt: 100, isArchived: false },
+    { id: 'cat_exp_1', parentId: null, type: 'expense', name: '餐饮美食', sortOrder: 10, createdAt: 100, isArchived: false },
+    { id: 'cat_exp_2_c1', parentId: 'cat_exp_2', type: 'expense', name: '地铁公交', sortOrder: 10, createdAt: 100, isArchived: false },
+    { id: 'cat_exp_1_c2', parentId: 'cat_exp_1', type: 'expense', name: '咖啡奶茶', sortOrder: 10, createdAt: 100, isArchived: false },
+    { id: 'cat_exp_1_c1', parentId: 'cat_exp_1', type: 'expense', name: '三餐外卖', sortOrder: 10, createdAt: 100, isArchived: false },
+    { id: 'cat_exp_arch', parentId: null, type: 'expense', name: '已停用大类', sortOrder: 5, createdAt: 50, isArchived: true },
+    { id: 'cat_inc_1_c1', parentId: 'cat_inc_1', type: 'income', name: '月度工资', sortOrder: 10, createdAt: 100, isArchived: false },
+  ];
+
+  test('breaks ties deterministically via sortOrder -> createdAt -> id', () => {
+    const children = sortChildCategories(sampleCategories, 'cat_exp_1');
+    expect(children.map((c) => c.id)).toEqual(['cat_exp_1_c1', 'cat_exp_1_c2']);
+    expect(
+      compareCategories(
+        { id: 'b', parentId: null, type: 'expense', name: 'B', sortOrder: 10, createdAt: 100 },
+        { id: 'a', parentId: null, type: 'expense', name: 'A', sortOrder: 10, createdAt: 100 },
+      ),
+    ).toBeGreaterThan(0);
+  });
+
+  test('groups children directly under their parent without sortOrder collision and partitions expense before income', () => {
+    const expenseTree = buildCategoryTreeOptions(sampleCategories, { type: 'expense' });
+    expect(expenseTree.map((o) => o.value)).toEqual([
+      'cat_exp_1',
+      'cat_exp_1_c1',
+      'cat_exp_1_c2',
+      'cat_exp_2',
+      'cat_exp_2_c1',
+    ]);
+    expect(expenseTree[1]?.label).toBe('└ 三餐外卖');
+    expect(expenseTree[1]?.triggerLabel).toBe('餐饮美食 · 三餐外卖');
+
+    const allTree = buildCategoryTreeOptions(sampleCategories, {
+      type: 'all',
+      includeArchived: true,
+      includeSectionHeaders: true,
+    });
+    expect(allTree.map((o) => o.value)).toEqual([
+      'cat_exp_arch',
+      'cat_exp_1',
+      'cat_exp_1_c1',
+      'cat_exp_1_c2',
+      'cat_exp_2',
+      'cat_exp_2_c1',
+      'cat_inc_1',
+      'cat_inc_1_c1',
+    ]);
+    expect(allTree[0]?.sectionHeader).toBe('支出分类');
+    expect(allTree[6]?.sectionHeader).toBe('收入分类');
+  });
+
+  test('preserves archived category when explicitly requested', () => {
+    const tops = sortTopCategories(sampleCategories, {
+      type: 'expense',
+      preserveIds: ['cat_exp_arch'],
+    });
+    expect(tops.map((c) => c.id)).toEqual(['cat_exp_arch', 'cat_exp_1', 'cat_exp_2']);
   });
 });

@@ -8,7 +8,7 @@ import {
 } from '@zest/shared';
 import { desc, eq } from 'drizzle-orm';
 import crypto from 'node:crypto';
-import { recurringRules } from '../db/schema.js';
+import { categories, recurringRules } from '../db/schema.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { csrfTokenMiddleware, originGuardMiddleware } from '../middleware/csrf.js';
 import {
@@ -19,7 +19,7 @@ import {
   skipRecurringExecution,
 } from '../services/recurring.service.js';
 import type { AppBindings, AppDeps } from '../types.js';
-import { notFound } from '../utils/errors.js';
+import { badRequest, notFound } from '../utils/errors.js';
 
 function toRuleDto(row: typeof recurringRules.$inferSelect) {
   return {
@@ -52,6 +52,22 @@ export function createRecurringRulesRouter(deps: AppDeps): OpenAPIHono<AppBindin
   const router = new OpenAPIHono<AppBindings>();
   router.use('*', authMiddleware(deps.dbCtx, deps.config));
   router.use('*', originGuardMiddleware(deps.config), csrfTokenMiddleware());
+
+  function resolveRecurringCategoryId(
+    type: string,
+    categoryId: string | null | undefined,
+  ): string | null {
+    if (type === 'transfer') return null;
+    if (!categoryId) {
+      throw badRequest('收支周期规则必须选择分类');
+    }
+    const cat = deps.dbCtx.db.select().from(categories).where(eq(categories.id, categoryId)).get();
+    if (!cat) throw notFound('所选分类不存在');
+    if (cat.type !== type) {
+      throw badRequest('所选分类的收支类型与周期规则类型不匹配');
+    }
+    return cat.id;
+  }
 
   router.openapi(
     createRoute({
@@ -90,6 +106,7 @@ export function createRecurringRulesRouter(deps: AppDeps): OpenAPIHono<AppBindin
     }),
     (c) => {
       const body = c.req.valid('json');
+      const categoryId = resolveRecurringCategoryId(body.type, body.categoryId);
       const startParts = parseBizDate(body.startDate);
       const now = Date.now();
       const id = `rec_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
@@ -104,7 +121,7 @@ export function createRecurringRulesRouter(deps: AppDeps): OpenAPIHono<AppBindin
           feeAmount: body.feeAmount ?? 0,
           accountId: body.accountId,
           targetAccountId: body.type === 'transfer' ? body.targetAccountId ?? null : null,
-          categoryId: body.type === 'transfer' ? null : body.categoryId ?? null,
+          categoryId,
           tagIdsJson: JSON.stringify(body.tagIds ?? []),
           note: body.note ?? '',
           frequency: body.frequency,
@@ -158,6 +175,15 @@ export function createRecurringRulesRouter(deps: AppDeps): OpenAPIHono<AppBindin
         .get();
       if (!existing) throw notFound('周期规则不存在');
 
+      const effectiveType = body.type ?? existing.type;
+      const shouldValidateCategory = body.type !== undefined || body.categoryId !== undefined;
+      const nextCategoryId = shouldValidateCategory
+        ? resolveRecurringCategoryId(
+            effectiveType,
+            body.categoryId !== undefined ? body.categoryId : existing.categoryId,
+          )
+        : undefined;
+
       deps.dbCtx.db
         .update(recurringRules)
         .set({
@@ -166,8 +192,12 @@ export function createRecurringRulesRouter(deps: AppDeps): OpenAPIHono<AppBindin
           ...(body.amount !== undefined ? { amount: body.amount } : {}),
           ...(body.feeAmount !== undefined ? { feeAmount: body.feeAmount } : {}),
           ...(body.accountId !== undefined ? { accountId: body.accountId } : {}),
-          ...(body.targetAccountId !== undefined ? { targetAccountId: body.targetAccountId } : {}),
-          ...(body.categoryId !== undefined ? { categoryId: body.categoryId } : {}),
+          ...(body.targetAccountId !== undefined
+            ? { targetAccountId: effectiveType === 'transfer' ? body.targetAccountId : null }
+            : body.type !== undefined && effectiveType !== 'transfer'
+              ? { targetAccountId: null }
+              : {}),
+          ...(nextCategoryId !== undefined ? { categoryId: nextCategoryId } : {}),
           ...(body.tagIds !== undefined ? { tagIdsJson: JSON.stringify(body.tagIds) } : {}),
           ...(body.note !== undefined ? { note: body.note } : {}),
           ...(body.frequency !== undefined ? { frequency: body.frequency } : {}),

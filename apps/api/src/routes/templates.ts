@@ -2,11 +2,11 @@ import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { CreateTemplateSchema, UpdateTemplateSchema } from '@zest/shared';
 import { asc, eq } from 'drizzle-orm';
 import crypto from 'node:crypto';
-import { transactionTemplates } from '../db/schema.js';
+import { categories, transactionTemplates } from '../db/schema.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { csrfTokenMiddleware, originGuardMiddleware } from '../middleware/csrf.js';
 import type { AppBindings, AppDeps } from '../types.js';
-import { notFound } from '../utils/errors.js';
+import { badRequest, notFound } from '../utils/errors.js';
 
 const TemplateDtoSchema = z.object({
   id: z.string(),
@@ -50,6 +50,20 @@ export function createTemplatesRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
   router.use('*', authMiddleware(deps.dbCtx, deps.config));
   router.use('*', originGuardMiddleware(deps.config), csrfTokenMiddleware());
 
+  function resolveTemplateCategoryId(
+    type: string,
+    categoryId: string | null | undefined,
+  ): string | null {
+    if (type === 'transfer') return null;
+    if (!categoryId) return null;
+    const cat = deps.dbCtx.db.select().from(categories).where(eq(categories.id, categoryId)).get();
+    if (!cat) throw notFound('所选分类不存在');
+    if (cat.type !== type) {
+      throw badRequest('所选分类的收支类型与模板类型不匹配');
+    }
+    return cat.id;
+  }
+
   router.openapi(
     createRoute({
       method: 'get',
@@ -87,6 +101,7 @@ export function createTemplatesRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
     }),
     (c) => {
       const body = c.req.valid('json');
+      const categoryId = resolveTemplateCategoryId(body.type, body.categoryId);
       const now = Date.now();
       const id = `tpl_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
       deps.dbCtx.db
@@ -98,8 +113,8 @@ export function createTemplatesRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
           amount: body.amount ?? null,
           feeAmount: body.feeAmount ?? 0,
           accountId: body.accountId ?? null,
-          targetAccountId: body.targetAccountId ?? null,
-          categoryId: body.categoryId ?? null,
+          targetAccountId: body.type === 'transfer' ? body.targetAccountId ?? null : null,
+          categoryId,
           tagIdsJson: JSON.stringify(body.tagIds ?? []),
           note: body.note ?? '',
           sortOrder: body.sortOrder ?? 100,
@@ -143,6 +158,15 @@ export function createTemplatesRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
         .get();
       if (!existing) throw notFound('模板不存在');
 
+      const effectiveType = body.type ?? existing.type;
+      const shouldValidateCategory = body.type !== undefined || body.categoryId !== undefined;
+      const nextCategoryId = shouldValidateCategory
+        ? resolveTemplateCategoryId(
+            effectiveType,
+            body.categoryId !== undefined ? body.categoryId : existing.categoryId,
+          )
+        : undefined;
+
       deps.dbCtx.db
         .update(transactionTemplates)
         .set({
@@ -151,8 +175,12 @@ export function createTemplatesRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
           ...(body.amount !== undefined ? { amount: body.amount } : {}),
           ...(body.feeAmount !== undefined ? { feeAmount: body.feeAmount } : {}),
           ...(body.accountId !== undefined ? { accountId: body.accountId } : {}),
-          ...(body.targetAccountId !== undefined ? { targetAccountId: body.targetAccountId } : {}),
-          ...(body.categoryId !== undefined ? { categoryId: body.categoryId } : {}),
+          ...(body.targetAccountId !== undefined
+            ? { targetAccountId: effectiveType === 'transfer' ? body.targetAccountId : null }
+            : body.type !== undefined && effectiveType !== 'transfer'
+              ? { targetAccountId: null }
+              : {}),
+          ...(nextCategoryId !== undefined ? { categoryId: nextCategoryId } : {}),
           ...(body.tagIds !== undefined ? { tagIdsJson: JSON.stringify(body.tagIds) } : {}),
           ...(body.note !== undefined ? { note: body.note } : {}),
           ...(body.sortOrder !== undefined ? { sortOrder: body.sortOrder } : {}),

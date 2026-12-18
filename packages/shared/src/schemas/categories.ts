@@ -7,7 +7,7 @@ export const CreateCategorySchema = z.object({
   name: z.string().trim().min(1, '分类名称不能为空').max(30),
   icon: z.string().trim().min(1).max(50).default('tag'),
   color: z.string().trim().min(1).max(32).default('#FF6B4A'),
-  sortOrder: z.number().int().min(0).max(100000).default(100),
+  sortOrder: z.number().int().min(0).max(100000).optional(),
 });
 
 export const UpdateCategorySchema = z.object({

@@ -293,4 +293,67 @@ describe('Master data: accounts, credit card helpers, categories, tags & prefere
 
     dbCtx.close();
   });
+
+  test('assigns monotonic sortOrder for new categories and persists child category reordering', async () => {
+    const { app, dbCtx, headers } = await setupMasterDataTest();
+
+    // 连续创建两个二级分类（不显式传 sortOrder），应按同级最大值 + 10 依次递增
+    const childA = await app.request('/api/v1/categories', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        parentId: 'cat_exp_food',
+        type: 'expense',
+        name: '夜宵烧烤',
+        icon: 'flame',
+        color: '#FF6B4A',
+      }),
+    });
+    expect(childA.status).toBe(201);
+    const { item: itemA } = (await childA.json()) as { item: { id: string; sortOrder: number } };
+
+    const childB = await app.request('/api/v1/categories', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        parentId: 'cat_exp_food',
+        type: 'expense',
+        name: '下午甜点',
+        icon: 'cake',
+        color: '#EA580C',
+      }),
+    });
+    expect(childB.status).toBe(201);
+    const { item: itemB } = (await childB.json()) as { item: { id: string; sortOrder: number } };
+    expect(itemB.sortOrder).toBe(itemA.sortOrder + 10);
+
+    // 调整二级分类顺序：将 itemB 置前于 itemA
+    const reorderRes = await app.request('/api/v1/categories/reorder', {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        items: [
+          { id: itemB.id, sortOrder: 1 },
+          { id: itemA.id, sortOrder: 2 },
+        ],
+      }),
+    });
+    expect(reorderRes.status).toBe(200);
+
+    const listRes = await app.request('/api/v1/categories?type=expense', { headers });
+    const listJson = (await listRes.json()) as { items: Array<{ id: string; parentId: string | null }> };
+    const foodChildren = listJson.items.filter((c) => c.parentId === 'cat_exp_food').map((c) => c.id);
+    expect(foodChildren[0]).toBe(itemB.id);
+    expect(foodChildren[1]).toBe(itemA.id);
+
+    // 传入不存在的分类 ID 重排应返回 404
+    const badReorder = await app.request('/api/v1/categories/reorder', {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({ items: [{ id: 'cat_nonexistent', sortOrder: 10 }] }),
+    });
+    expect(badReorder.status).toBe(404);
+
+    dbCtx.close();
+  });
 });

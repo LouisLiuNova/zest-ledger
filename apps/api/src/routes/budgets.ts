@@ -43,7 +43,7 @@ export function computeMonthlyBudgetProgress(
     .select()
     .from(categories)
     .where(eq(categories.type, 'expense'))
-    .orderBy(asc(categories.sortOrder))
+    .orderBy(asc(categories.sortOrder), asc(categories.createdAt), asc(categories.id))
     .all();
 
   const catParentMap = new Map<string, string>();

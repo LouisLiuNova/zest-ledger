@@ -185,4 +185,89 @@ describe('Monthly budgets and Beijing-time recurring scheduler', () => {
 
     dbCtx.close();
   });
+
+  test('validates category existence and type consistency for templates and recurring rules', async () => {
+    const { app, dbCtx, headers } = await setupAutomationTest();
+
+    // 1. 模板使用收入分类配置支出模板 -> 400
+    const badTplType = await app.request('/api/v1/templates', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        name: '错配模板',
+        type: 'expense',
+        accountId: 'acc_wechat',
+        categoryId: 'cat_inc_salary',
+      }),
+    });
+    expect(badTplType.status).toBe(400);
+
+    // 2. 模板使用不存在的分类 -> 404
+    const badTplNotFound = await app.request('/api/v1/templates', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        name: '幽灵分类模板',
+        type: 'expense',
+        accountId: 'acc_wechat',
+        categoryId: 'cat_missing',
+      }),
+    });
+    expect(badTplNotFound.status).toBe(404);
+
+    // 3. 模板允许直接选择一级分类，并校验切换类型时分类一致性
+    const okTpl = await app.request('/api/v1/templates', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        name: '餐饮一级模板',
+        type: 'expense',
+        accountId: 'acc_wechat',
+        categoryId: 'cat_exp_food',
+      }),
+    });
+    expect(okTpl.status).toBe(201);
+    const { item: createdTpl } = (await okTpl.json()) as { item: { id: string; categoryId: string } };
+    expect(createdTpl.categoryId).toBe('cat_exp_food');
+
+    const badTplPatch = await app.request(`/api/v1/templates/${createdTpl.id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ type: 'income' }),
+    });
+    expect(badTplPatch.status).toBe(400);
+
+    // 4. 周期规则使用跨类型分类 -> 400；直接选一级分类 -> 201
+    const badRuleType = await app.request('/api/v1/recurring-rules', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        name: '错配周期规则',
+        type: 'income',
+        amount: 50000,
+        accountId: 'acc_debit',
+        categoryId: 'cat_exp_food',
+        frequency: 'monthly',
+        startDate: '2099-05-01',
+      }),
+    });
+    expect(badRuleType.status).toBe(400);
+
+    const okRuleParent = await app.request('/api/v1/recurring-rules', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        name: '一级分类周期规则',
+        type: 'expense',
+        amount: 50000,
+        accountId: 'acc_debit',
+        categoryId: 'cat_exp_food',
+        frequency: 'monthly',
+        startDate: '2099-05-01',
+      }),
+    });
+    expect(okRuleParent.status).toBe(201);
+
+    dbCtx.close();
+  });
 });

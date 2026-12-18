@@ -5,7 +5,7 @@ import {
   ReorderCategoriesSchema,
   UpdateCategorySchema,
 } from '@zest/shared';
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import { categories, transactions } from '../db/schema.js';
 import { seedDefaultCatalog } from '../db/seed.js';
@@ -55,7 +55,7 @@ export function createCategoriesRouter(deps: AppDeps): OpenAPIHono<AppBindings> 
       const all = deps.dbCtx.db
         .select()
         .from(categories)
-        .orderBy(asc(categories.sortOrder), asc(categories.createdAt))
+        .orderBy(asc(categories.sortOrder), asc(categories.createdAt), asc(categories.id))
         .all();
 
       const items = all.filter((cat) => {
@@ -99,21 +99,36 @@ export function createCategoriesRouter(deps: AppDeps): OpenAPIHono<AppBindings> 
 
       const now = Date.now();
       const id = `cat_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
-      deps.dbCtx.db
-        .insert(categories)
-        .values({
-          id,
-          parentId: body.parentId ?? null,
-          type: body.type,
-          name: body.name,
-          icon: body.icon,
-          color: body.color,
-          sortOrder: body.sortOrder,
-          isArchived: false,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .run();
+      deps.dbCtx.db.transaction((tx) => {
+        let sortOrder = body.sortOrder;
+        if (sortOrder === undefined) {
+          const siblingCond = body.parentId
+            ? and(eq(categories.type, body.type), eq(categories.parentId, body.parentId))
+            : and(eq(categories.type, body.type), isNull(categories.parentId));
+          const maxRow = tx
+            .select({ maxSort: sql<number | null>`MAX(${categories.sortOrder})` })
+            .from(categories)
+            .where(siblingCond)
+            .get();
+          const nextOrder = (maxRow?.maxSort ?? 0) + 10;
+          sortOrder = Math.min(100000, Math.max(10, nextOrder));
+        }
+
+        tx.insert(categories)
+          .values({
+            id,
+            parentId: body.parentId ?? null,
+            type: body.type,
+            name: body.name,
+            icon: body.icon,
+            color: body.color,
+            sortOrder,
+            isArchived: false,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .run();
+      });
 
       const item = deps.dbCtx.db.select().from(categories).where(eq(categories.id, id)).get()!;
       return c.json({ item }, 201);
@@ -136,7 +151,16 @@ export function createCategoriesRouter(deps: AppDeps): OpenAPIHono<AppBindings> 
     (c) => {
       const { items } = c.req.valid('json');
       const now = Date.now();
+      const uniqueIds = Array.from(new Set(items.map((i) => i.id)));
       deps.dbCtx.db.transaction((tx) => {
+        const existingRows = tx
+          .select({ id: categories.id })
+          .from(categories)
+          .where(inArray(categories.id, uniqueIds))
+          .all();
+        if (existingRows.length !== uniqueIds.length) {
+          throw notFound('包含不存在的分类');
+        }
         for (const item of items) {
           tx.update(categories)
             .set({ sortOrder: item.sortOrder, updatedAt: now })
@@ -319,7 +343,7 @@ export function createCategoriesRouter(deps: AppDeps): OpenAPIHono<AppBindings> 
       const items = deps.dbCtx.db
         .select()
         .from(categories)
-        .orderBy(asc(categories.sortOrder), asc(categories.createdAt))
+        .orderBy(asc(categories.sortOrder), asc(categories.createdAt), asc(categories.id))
         .all();
 
       return c.json(

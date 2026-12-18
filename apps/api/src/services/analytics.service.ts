@@ -59,7 +59,7 @@ export function getCategoryBreakdown(
     .select()
     .from(categories)
     .where(eq(categories.type, options.type))
-    .orderBy(asc(categories.sortOrder))
+    .orderBy(asc(categories.sortOrder), asc(categories.createdAt), asc(categories.id))
     .all();
 
   const catMap = new Map(allCats.map((c) => [c.id, c]));
