@@ -318,7 +318,7 @@ test.describe('Zest 轻柚 full E2E verification', () => {
       .getByRole('option')
       .evaluateAll((els) => els.map((el) => (el.textContent || '').trim()));
     expect(ruleCatOptions[0]).toBe('餐饮美食');
-    expect(ruleCatOptions[1]).toContain('三餐外卖');
+    expect(ruleCatOptions[1]).toContain('日常三餐');
     await page.keyboard.press('Escape');
     // 切换交易类型为收入后，分类自动联动切换为收入一级分类「工资薪酬」
     await page.getByRole('combobox', { name: '交易类型' }).click();
@@ -411,19 +411,19 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     expect(initialGridOrder[0]).toBe('cat-btn-cat_exp_food');
     expect(initialGridOrder[1]).toBe('cat-btn-cat_exp_transport');
 
-    // 上一步记过咖啡奶茶，此时应精准默认预选「餐饮美食 › 咖啡奶茶」且展开二级条
+    // 上一步记过茶饮咖啡，此时应精准默认预选「餐饮美食 › 茶饮咖啡」且展开二级条
     await expect(page.getByTestId('cat-child-cat_exp_food_coffee')).toBeVisible();
     await expect(page.getByTestId('cat-child-cat_exp_food_coffee')).toHaveAttribute(
       'data-selected',
       'true',
     );
 
-    // 再次点击当前已选的一级分类「餐饮美食」：仅收起二级条，不应将已选「咖啡奶茶」误覆写回一级
+    // 再次点击当前已选的一级分类「餐饮美食」：仅收起二级条，不应将已选「茶饮咖啡」误覆写回一级
     await page.getByTestId('cat-btn-cat_exp_food').click();
     await expect(page.getByTestId('cat-child-cat_exp_food_coffee')).toBeHidden();
-    await expect(page.getByTestId('quick-add-selected-category')).toContainText('咖啡奶茶');
+    await expect(page.getByTestId('quick-add-selected-category')).toContainText('茶饮咖啡');
 
-    // 再次点击展开，点选「通用（仅一级）」应明确切回一级「餐饮美食」，再选回「咖啡奶茶」提交
+    // 再次点击展开，点选「通用（仅一级）」应明确切回一级「餐饮美食」，再选回「茶饮咖啡」提交
     await page.getByTestId('cat-btn-cat_exp_food').click();
     await expect(page.getByTestId('cat-parent-direct-cat_exp_food')).toBeVisible();
     await page.getByTestId('cat-parent-direct-cat_exp_food').click();
@@ -431,7 +431,7 @@ test.describe('Zest 轻柚 full E2E verification', () => {
       'data-selected',
       'true',
     );
-    await expect(page.getByTestId('quick-add-selected-category')).not.toContainText('咖啡奶茶');
+    await expect(page.getByTestId('quick-add-selected-category')).not.toContainText('茶饮咖啡');
     await page.getByTestId('cat-child-cat_exp_food_coffee').click();
 
     for (const ch of ['3', '3', '.', '5']) {
@@ -482,7 +482,7 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await expect(panel).toBeVisible();
     await expect(page.getByTestId('quick-add-edit-badge')).toBeVisible();
     await expect(page.getByTestId('quick-add-selected-category')).toContainText('餐饮美食');
-    await expect(page.getByTestId('quick-add-selected-category')).toContainText('咖啡奶茶');
+    await expect(page.getByTestId('quick-add-selected-category')).toContainText('茶饮咖啡');
     await expect(page.getByTestId('cat-btn-cat_exp_food')).toHaveAttribute('data-selected', 'true');
     await expect(page.getByTestId('cat-btn-cat_exp_transport')).toHaveAttribute(
       'data-selected',
