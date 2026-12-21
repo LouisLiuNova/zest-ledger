@@ -22,6 +22,7 @@ const catTypeTab = ref<'expense' | 'income'>('expense');
 const showArchived = ref(false);
 const selectedParentId = ref<string>('');
 const seedingDefaults = ref(false);
+const reordering = ref(false);
 
 const typeSegmentedOptions = [
   { value: 'expense', label: '支出分类' },
@@ -84,9 +85,15 @@ const filteredIcons = computed(() => {
 
 const parentSelectOptions = computed(() => [
   { value: '', label: '设为一级大类' },
-  ...sortTopCategories(categories.value, { type: catTypeTab.value })
+  ...sortTopCategories(categories.value, {
+    type: catTypeTab.value,
+    preserveIds: catForm.parentId ? [catForm.parentId] : [],
+  })
     .filter((c) => c.id !== editingCat.value?.id)
-    .map((p) => ({ value: p.id, label: `归属于：${p.name}` })),
+    .map((p) => ({
+      value: p.id,
+      label: `归属于：${p.name}${p.isArchived ? ' (已归档)' : ''}`,
+    })),
 ]);
 
 function openCreateModal(parentId = '') {
@@ -145,45 +152,65 @@ async function saveCategory() {
 }
 
 async function moveCategory(idx: number, delta: -1 | 1) {
-  const list = [...topCategories.value];
+  if (reordering.value) return;
+  const visibleList = topCategories.value;
   const targetIdx = idx + delta;
-  if (targetIdx < 0 || targetIdx >= list.length) return;
-  const current = list[idx]!;
-  const swap = list[targetIdx]!;
-  list[idx] = swap;
-  list[targetIdx] = current;
+  if (targetIdx < 0 || targetIdx >= visibleList.length) return;
+  const current = visibleList[idx]!;
+  const swap = visibleList[targetIdx]!;
 
-  // 若当前隐藏了已归档分类，将其追加到编号末尾，防止 sortOrder 碰撞
-  const visibleIds = new Set(list.map((item) => item.id));
-  const hiddenSiblings = sortTopCategories(categories.value, {
+  // 在完整同级列表内原地交换两项，确保隐藏的已归档分类保持原相对位置且不发生序号碰撞
+  const fullOrder = sortTopCategories(categories.value, {
     type: catTypeTab.value,
     includeArchived: true,
-  }).filter((item) => !visibleIds.has(item.id));
-  const fullOrder = [...list, ...hiddenSiblings];
+  });
+  const currentFullIdx = fullOrder.findIndex((item) => item.id === current.id);
+  const swapFullIdx = fullOrder.findIndex((item) => item.id === swap.id);
+  if (currentFullIdx === -1 || swapFullIdx === -1) return;
+  fullOrder[currentFullIdx] = swap;
+  fullOrder[swapFullIdx] = current;
 
   const items = fullOrder.map((item, i) => ({ id: item.id, sortOrder: (i + 1) * 10 }));
-  await api.put('/api/v1/categories/reorder', { items });
-  await loadCategories(true);
+  reordering.value = true;
+  try {
+    await api.put('/api/v1/categories/reorder', { items });
+    await loadCategories(true);
+  } catch (err: unknown) {
+    pushToast({ message: err instanceof Error ? err.message : '分类排序保存失败', variant: 'error' });
+    await loadCategories(true).catch(() => {});
+  } finally {
+    reordering.value = false;
+  }
 }
 
 async function moveChildCategory(parentId: string, idx: number, delta: -1 | 1) {
-  const list = [...getChildCategories(parentId)];
+  if (reordering.value) return;
+  const visibleList = getChildCategories(parentId);
   const targetIdx = idx + delta;
-  if (targetIdx < 0 || targetIdx >= list.length) return;
-  const current = list[idx]!;
-  const swap = list[targetIdx]!;
-  list[idx] = swap;
-  list[targetIdx] = current;
+  if (targetIdx < 0 || targetIdx >= visibleList.length) return;
+  const current = visibleList[idx]!;
+  const swap = visibleList[targetIdx]!;
 
-  const visibleIds = new Set(list.map((item) => item.id));
-  const hiddenSiblings = sortChildCategories(categories.value, parentId, {
+  const fullOrder = sortChildCategories(categories.value, parentId, {
     includeArchived: true,
-  }).filter((item) => !visibleIds.has(item.id));
-  const fullOrder = [...list, ...hiddenSiblings];
+  });
+  const currentFullIdx = fullOrder.findIndex((item) => item.id === current.id);
+  const swapFullIdx = fullOrder.findIndex((item) => item.id === swap.id);
+  if (currentFullIdx === -1 || swapFullIdx === -1) return;
+  fullOrder[currentFullIdx] = swap;
+  fullOrder[swapFullIdx] = current;
 
   const items = fullOrder.map((item, i) => ({ id: item.id, sortOrder: (i + 1) * 10 }));
-  await api.put('/api/v1/categories/reorder', { items });
-  await loadCategories(true);
+  reordering.value = true;
+  try {
+    await api.put('/api/v1/categories/reorder', { items });
+    await loadCategories(true);
+  } catch (err: unknown) {
+    pushToast({ message: err instanceof Error ? err.message : '二级分类排序保存失败', variant: 'error' });
+    await loadCategories(true).catch(() => {});
+  } finally {
+    reordering.value = false;
+  }
 }
 
 // 归档/删除确认弹窗（防止误触）
@@ -326,7 +353,7 @@ async function handleSeedDefaults() {
               <button
                 type="button"
                 class="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-[var(--zest-surface-2)] cursor-pointer disabled:opacity-30"
-                :disabled="idx === 0"
+                :disabled="reordering || idx === 0"
                 aria-label="上移"
                 @click="moveCategory(idx, -1)"
               >
@@ -335,7 +362,7 @@ async function handleSeedDefaults() {
               <button
                 type="button"
                 class="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-[var(--zest-surface-2)] cursor-pointer disabled:opacity-30"
-                :disabled="idx === topCategories.length - 1"
+                :disabled="reordering || idx === topCategories.length - 1"
                 aria-label="下移"
                 @click="moveCategory(idx, 1)"
               >
@@ -428,7 +455,7 @@ async function handleSeedDefaults() {
               <button
                 type="button"
                 class="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-[var(--zest-surface)] text-[var(--zest-fg-muted)] cursor-pointer disabled:opacity-30"
-                :disabled="childIdx === 0"
+                :disabled="reordering || childIdx === 0"
                 aria-label="上移二级分类"
                 @click="moveChildCategory(activeParent.id, childIdx, -1)"
               >
@@ -437,7 +464,7 @@ async function handleSeedDefaults() {
               <button
                 type="button"
                 class="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-[var(--zest-surface)] text-[var(--zest-fg-muted)] cursor-pointer disabled:opacity-30"
-                :disabled="childIdx === getChildCategories(activeParent.id).length - 1"
+                :disabled="reordering || childIdx === getChildCategories(activeParent.id).length - 1"
                 aria-label="下移二级分类"
                 @click="moveChildCategory(activeParent.id, childIdx, 1)"
               >
@@ -559,7 +586,7 @@ async function handleSeedDefaults() {
             确定删除分类「<strong class="text-[var(--zest-fg)]">{{ confirmTarget.name }}</strong>」？仅未关联流水的分类允许直接删除；已有流水的分类请改用归档以保护历史账单。
           </template>
           <template v-else>
-            归档「<strong class="text-[var(--zest-fg)]">{{ confirmTarget.name }}</strong>」后，该分类不再出现在新增记账面板，但历史流水与统计保持完整，随时可恢复。
+            归档「<strong class="text-[var(--zest-fg)]">{{ confirmTarget.name }}</strong>」后，该分类不再出现在新增记账面板，但历史流水与统计保持完整，随时可恢复。<template v-if="!confirmTarget.parentId && sortChildCategories(categories, confirmTarget.id).length > 0">其下属活跃二级分类也将一并归档，恢复后可继续使用。</template>
           </template>
         </p>
         <div class="flex justify-end gap-2">

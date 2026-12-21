@@ -17,6 +17,8 @@ import {
   X,
 } from 'lucide-vue-next';
 
+import { ApiError } from '~/composables/useApiClient';
+
 const api = useApiClient();
 const router = useRouter();
 const { pushToast } = useToast();
@@ -26,8 +28,11 @@ const {
   isOpen,
   submitting,
   errorMsg,
+  originalCategoryId,
+  catalogLoadError,
   draft,
   openQuickAdd,
+  reloadCatalogForQuickAdd,
   applyTemplate,
   resetForNextEntry,
   closeQuickAdd,
@@ -36,6 +41,7 @@ const {
 } = useQuickAdd();
 
 const expandedParentId = ref<string | null>(null);
+const childTrayRef = ref<HTMLElement | null>(null);
 const showTagPicker = ref(false);
 const showFeeInput = ref(false);
 const canRetry = ref(false);
@@ -91,18 +97,36 @@ const visibleAccounts = computed(() => {
   );
 });
 
+const preservedParentIds = computed(() => {
+  if (!draft.value.editingId) return [];
+  const ids = new Set<string>();
+  for (const candidateId of [draft.value.categoryId, originalCategoryId.value]) {
+    if (!candidateId) continue;
+    const cat = categories.value.find((c) => c.id === candidateId);
+    if (cat) ids.add(cat.parentId ?? cat.id);
+  }
+  return Array.from(ids);
+});
+
+const preservedChildIds = computed(() => {
+  if (!draft.value.editingId) return [];
+  const ids = new Set<string>();
+  if (draft.value.categoryId) ids.add(draft.value.categoryId);
+  if (originalCategoryId.value) ids.add(originalCategoryId.value);
+  return Array.from(ids);
+});
+
 const parentCategories = computed(() => {
   if (draft.value.type === 'transfer') return [];
   return sortTopCategories(categories.value, {
     type: draft.value.type,
-    preserveIds:
-      draft.value.editingId && selectedParentId.value ? [selectedParentId.value] : [],
+    preserveIds: preservedParentIds.value,
   });
 });
 
 function getChildren(parentId: string) {
   return sortChildCategories(categories.value, parentId, {
-    preserveIds: draft.value.editingId && draft.value.categoryId ? [draft.value.categoryId] : [],
+    preserveIds: preservedChildIds.value,
   });
 }
 
@@ -186,8 +210,12 @@ watch(
   () => {
     if (!isOpen.value) return;
     const cat = selectedCategory.value;
-    if (cat?.parentId && expandedParentId.value !== cat.parentId) {
-      expandedParentId.value = cat.parentId;
+    if (cat?.parentId) {
+      if (expandedParentId.value !== cat.parentId) {
+        expandedParentId.value = cat.parentId;
+      }
+    } else if (cat && !cat.parentId && expandedParentId.value && expandedParentId.value !== cat.id) {
+      expandedParentId.value = null;
     }
   },
 );
@@ -202,11 +230,14 @@ function switchType(nextType: 'expense' | 'income' | 'transfer') {
 }
 
 function handleApplyTemplate(tpl: (typeof templates.value)[number]) {
-  applyTemplate(tpl);
+  const { categoryFallback } = applyTemplate(tpl);
   errorMsg.value = '';
   canRetry.value = false;
   showFeeInput.value = Boolean(draft.value.feeExpression);
   syncCategoryExpansion(true);
+  if (categoryFallback) {
+    pushToast({ message: '模板原分类已归档或不可用，已自动切换为默认分类' });
+  }
 }
 
 function swapTransferAccounts() {
@@ -220,7 +251,13 @@ function selectParentCategory(catId: string) {
   // 再次点击当前已选中的一级分类：仅切换二级条展开/收起，不覆写已选中的二级分类
   if (selectedParentId.value === catId) {
     if (children.length > 0) {
-      expandedParentId.value = expandedParentId.value === catId ? null : catId;
+      const willExpand = expandedParentId.value !== catId;
+      expandedParentId.value = willExpand ? catId : null;
+      if (willExpand && import.meta.client) {
+        nextTick(() => {
+          childTrayRef.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
+      }
     } else {
       expandedParentId.value = null;
     }
@@ -229,6 +266,11 @@ function selectParentCategory(catId: string) {
   // 切换至新一级分类：默认直选该一级分类，若有二级子类则展开供按需细分
   draft.value.categoryId = catId;
   expandedParentId.value = children.length > 0 ? catId : null;
+  if (children.length > 0 && import.meta.client) {
+    nextTick(() => {
+      childTrayRef.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  }
 }
 
 function selectDirectParentCategory(parentId: string) {
@@ -328,6 +370,12 @@ async function handleSubmit(keepOpen = false) {
     return;
   }
 
+  if (draft.value.type !== 'transfer' && !draft.value.categoryId) {
+    canRetry.value = false;
+    errorMsg.value = '请先选择分类';
+    return;
+  }
+
   submitting.value = true;
   try {
     const payload = {
@@ -352,8 +400,8 @@ async function handleSubmit(keepOpen = false) {
       closeQuickAdd();
     } else {
       const res = await api.post<{ item: { id: string } }>('/api/v1/transactions', payload);
-      if (draft.value.categoryId) {
-        recordCategoryUse(draft.value.categoryId);
+      if (draft.value.type !== 'transfer' && draft.value.categoryId) {
+        recordCategoryUse(draft.value.categoryId, draft.value.type);
       }
       const createdId = res.item.id;
 
@@ -390,10 +438,15 @@ async function handleSubmit(keepOpen = false) {
     await loadAccounts();
     window.dispatchEvent(new CustomEvent('zest:ledger-changed'));
   } catch (err: unknown) {
-    // 弱网防丢：保留全部草稿与 clientRequestId，原地显示重试入口
-    canRetry.value = true;
-    errorMsg.value =
-      err instanceof Error ? `${err.message}（草稿已保留，点击重试不会重复入账）` : '提交失败，请重试';
+    // 4xx 校验/业务错误直接展示原因，不误导为弱网重试；仅网络异常或 5xx 允许原样幂等重试
+    if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+      canRetry.value = false;
+      errorMsg.value = err.message;
+    } else {
+      canRetry.value = true;
+      errorMsg.value =
+        err instanceof Error ? `${err.message}（草稿已保留，点击重试不会重复入账）` : '提交失败，请重试';
+    }
   } finally {
     submitting.value = false;
   }
@@ -448,14 +501,6 @@ function handleGlobalKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     e.preventDefault();
     closeQuickAdd();
-    return;
-  }
-
-  if (e.key === 'Tab' && !isTyping) {
-    e.preventDefault();
-    const order: Array<'expense' | 'income' | 'transfer'> = ['expense', 'income', 'transfer'];
-    const idx = order.indexOf(draft.value.type);
-    switchType(order[(idx + 1) % order.length]!);
     return;
   }
 
@@ -670,6 +715,23 @@ onMounted(() => {
             </div>
 
             <!-- 2. 中部：分类网格 或 单行紧凑转账账户选择 -->
+            <div
+              v-if="catalogLoadError"
+              data-testid="quick-add-catalog-error"
+              class="px-3 py-2 rounded-[var(--zest-radius-control)] bg-amber-500/12 border border-amber-500/35 text-xs text-amber-700 dark:text-amber-300 flex items-center justify-between gap-2"
+            >
+              <span class="min-w-0">{{ catalogLoadError }}</span>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-600 text-white font-semibold shrink-0 cursor-pointer"
+                data-testid="quick-add-reload-catalog"
+                @click="reloadCatalogForQuickAdd"
+              >
+                <RotateCw class="w-3 h-3" />
+                <span>重新加载</span>
+              </button>
+            </div>
+
             <div v-if="draft.type !== 'transfer'" class="space-y-2">
               <div class="grid grid-cols-4 sm:grid-cols-5 gap-1.5">
                 <button
@@ -680,21 +742,25 @@ onMounted(() => {
                   :data-selected="selectedParentId === cat.id ? 'true' : 'false'"
                   :aria-expanded="getChildren(cat.id).length > 0 ? (expandedParentId === cat.id ? 'true' : 'false') : undefined"
                   class="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-[var(--zest-radius-control)] text-[11px] font-medium cursor-pointer transition-all min-h-[54px]"
-                  :class="
+                  :class="[
                     selectedParentId === cat.id
                       ? 'bg-[var(--zest-primary-soft)] text-[var(--zest-primary)] ring-1 ring-[var(--zest-primary)] font-bold'
-                      : 'hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg)]'
-                  "
+                      : 'hover:bg-[var(--zest-surface-2)] text-[var(--zest-fg)]',
+                    cat.isArchived ? 'opacity-75' : '',
+                  ]"
                   @click="selectParentCategory(cat.id)"
                 >
                   <UiCategoryIcon :icon="cat.icon" :color="cat.color" :name="cat.name" size="sm" />
-                  <span class="truncate max-w-full leading-tight">{{ cat.name }}</span>
+                  <span class="truncate max-w-full leading-tight">
+                    {{ cat.name }}<template v-if="cat.isArchived"> (已归档)</template>
+                  </span>
                 </button>
               </div>
 
               <!-- 展开的二级子类条（首位提供显式「通用（仅一级）」入口 + 各二级子类） -->
               <div
                 v-if="expandedParent && getChildren(expandedParent.id).length > 0"
+                ref="childTrayRef"
                 class="flex flex-wrap gap-1.5 p-2 rounded-[var(--zest-radius-control)] bg-[var(--zest-surface-2)]"
               >
                 <button
@@ -725,11 +791,12 @@ onMounted(() => {
                   :data-testid="`cat-child-${child.id}`"
                   :data-selected="draft.categoryId === child.id ? 'true' : 'false'"
                   class="inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors"
-                  :class="
+                  :class="[
                     draft.categoryId === child.id
                       ? 'bg-[var(--zest-primary)] text-[var(--zest-primary-fg)] font-semibold'
-                      : 'bg-[var(--zest-surface)] text-[var(--zest-fg)] hover:bg-[var(--zest-primary-soft)]'
-                  "
+                      : 'bg-[var(--zest-surface)] text-[var(--zest-fg)] hover:bg-[var(--zest-primary-soft)]',
+                    child.isArchived ? 'opacity-75' : '',
+                  ]"
                   @click="selectChildCategory(child.id)"
                 >
                   <UiCategoryIcon
@@ -739,7 +806,7 @@ onMounted(() => {
                     size="xs"
                     :variant="draft.categoryId === child.id ? 'plain' : 'badge'"
                   />
-                  <span>{{ child.name }}</span>
+                  <span>{{ child.name }}<template v-if="child.isArchived"> (已归档)</template></span>
                 </button>
               </div>
             </div>

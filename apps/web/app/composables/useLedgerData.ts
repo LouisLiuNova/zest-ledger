@@ -59,6 +59,8 @@ export interface TemplateItem {
   sortOrder: number;
 }
 
+let categoriesLoadSeq = 0;
+
 export function useLedgerData() {
   const api = useApiClient();
 
@@ -84,12 +86,15 @@ export function useLedgerData() {
     return res;
   }
 
-  async function loadCategories(includeArchived = false) {
+  async function loadCategories(includeArchived = true) {
+    const seq = ++categoriesLoadSeq;
     const res = await api.get<{ items: CategoryItem[] }>(
       '/api/v1/categories',
       includeArchived ? { includeArchived: 'true' } : undefined,
     );
-    categories.value = res.items;
+    if (seq === categoriesLoadSeq) {
+      categories.value = res.items;
+    }
     return res.items;
   }
 
@@ -118,7 +123,7 @@ export function useLedgerData() {
   async function loadCatalog(includeArchived = false) {
     await Promise.all([
       loadAccounts(includeArchived),
-      loadCategories(includeArchived),
+      loadCategories(true),
       loadTags(includeArchived),
       loadTemplates(),
     ]);

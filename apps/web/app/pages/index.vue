@@ -6,6 +6,7 @@ import type { DashboardSummaryData, HomePeriodId } from '~/components/home/types
 const api = useApiClient();
 const { displayAmount } = usePrivacyMask();
 const { homeLayout } = useTheme();
+const { pushToast } = useToast();
 const { accounts, categories, templates, loadCatalog } = useLedgerData();
 const { openQuickAdd, applyTemplate } = useQuickAdd();
 
@@ -84,7 +85,10 @@ function handleQuickAdd(type: 'expense' | 'income' | 'transfer' = 'expense') {
 
 async function handleTemplateQuickAdd(tpl: (typeof templates.value)[number]) {
   await openQuickAdd();
-  applyTemplate(tpl);
+  const { categoryFallback } = applyTemplate(tpl);
+  if (categoryFallback) {
+    pushToast({ message: '模板原分类已归档或不可用，已自动切换为默认分类' });
+  }
 }
 
 onMounted(async () => {
