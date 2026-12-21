@@ -552,5 +552,165 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await expect(page.getByTestId('heatmap-selected-day')).toBeVisible();
     await page.getByTestId('heatmap-view-day-tx').click();
     await expect(page).toHaveURL(/\/transactions\?startDate=\d{4}-\d{2}-\d{2}&endDate=\d{4}-\d{2}-\d{2}/);
+
+    // 8. 分类稳定性回归：排序持久化、隐藏归档不改相对位置、级联归档、编辑态防丢失、Tab 不劫持与直达流水筛选含归档项
+    const suffix = isMobile ? 'M' : 'D';
+    const archParentName = `归档大类${suffix}`;
+    const archChildName = `归档子类${suffix}`;
+    const activeOrderName = `排序测试${suffix}`;
+    const archTxNote = `归档回显流水${suffix}`;
+
+    await page.goto('/settings?tab=categories');
+    // 创建用于级联归档和编辑回显测试的一级 + 二级分类
+    await page.getByRole('button', { name: '新建分类' }).click();
+    await page.getByPlaceholder('例如：早安咖啡').fill(archParentName);
+    await page.getByRole('button', { name: '保存分类' }).click();
+    await expect(page.getByText(archParentName).first()).toBeVisible();
+
+    await page.getByRole('button', { name: '添加二级分类' }).click();
+    await page.getByPlaceholder('例如：早安咖啡').fill(archChildName);
+    await page.getByRole('button', { name: '保存分类' }).click();
+    await expect(page.getByText(archChildName).first()).toBeVisible();
+
+    // 在列表末尾再创建一个活跃大类，并验证排序持久化
+    await page.getByRole('button', { name: '新建分类' }).click();
+    await page.getByPlaceholder('例如：早安咖啡').fill(activeOrderName);
+    await page.getByRole('button', { name: '保存分类' }).click();
+    await expect(page.getByText(activeOrderName).first()).toBeVisible();
+
+    const activeRowBefore = page
+      .locator('div.cursor-pointer')
+      .filter({ hasText: activeOrderName })
+      .first();
+    await activeRowBefore.getByRole('button', { name: '上移', exact: true }).click();
+    await page.waitForTimeout(300);
+    await page.reload();
+    if (isMobile) {
+      await expect(page.getByTestId('settings-mobile-detail')).toBeVisible();
+    }
+    await expect(page.getByText(activeOrderName).first()).toBeVisible();
+    const topNamesAfterReload = await page
+      .locator('div.cursor-pointer .text-sm.font-semibold')
+      .evaluateAll((els) => els.map((el) => (el.textContent || '').trim()));
+    expect(topNamesAfterReload.indexOf(activeOrderName)).toBeLessThan(
+      topNamesAfterReload.indexOf(archParentName),
+    );
+
+    // 记一笔使用 archChildName 的流水，供后续归档回显与筛选验证
+    const allCatsRes = await page.request.get('/api/v1/categories?includeArchived=true');
+    const allCatsJson = (await allCatsRes.json()) as {
+      items: Array<{ id: string; name: string; parentId: string | null; isArchived: boolean }>;
+    };
+    const archParentCat = allCatsJson.items.find((c) => c.name === archParentName)!;
+    const archChildCat = allCatsJson.items.find((c) => c.name === archChildName)!;
+    expect(archParentCat).toBeDefined();
+    expect(archChildCat).toBeDefined();
+
+    await page.goto('/');
+    if (isMobile) {
+      await page.getByTestId('mobile-quick-add-btn').click();
+    } else {
+      await page.locator('h1').click();
+      await page.keyboard.press('n');
+    }
+    await expect(panel).toBeVisible();
+    await page.getByTestId(`cat-btn-${archParentCat.id}`).click();
+    await page.getByTestId(`cat-child-${archChildCat.id}`).click();
+    for (const ch of ['1', '2']) {
+      await panel.getByRole('button', { name: ch, exact: true }).click();
+    }
+    await panel.getByPlaceholder(/添加备注/).fill(archTxNote);
+    await page.getByTestId('quick-add-submit').click();
+    await expect(panel).toBeHidden();
+
+    // 归档一级大类（确认弹窗提示级联归档），并验证子分类同步归档
+    await page.goto('/settings?tab=categories');
+    if (isMobile) {
+      await expect(page.getByTestId('settings-mobile-detail')).toBeVisible();
+    }
+    await page.getByText(archParentName).first().click();
+    await page.getByRole('button', { name: '归档', exact: true }).click();
+    await expect(page.getByText('其下属活跃二级分类也将一并归档')).toBeVisible();
+    await page.getByRole('button', { name: '确认归档' }).click();
+    await expect(page.getByText('已归档「' + archParentName + '」')).toBeVisible();
+
+    const afterCascadeJson = (await (
+      await page.request.get('/api/v1/categories?type=expense&includeArchived=true')
+    ).json()) as { items: Array<{ id: string; isArchived: boolean }> };
+    expect(afterCascadeJson.items.find((c) => c.id === archParentCat.id)?.isArchived).toBe(true);
+    expect(afterCascadeJson.items.find((c) => c.id === archChildCat.id)?.isArchived).toBe(true);
+
+    // 隐藏归档状态下对活跃项做一次上移/下移，验证已归档分类相对索引保持不变（未被挤到末尾）
+    const activeTopIdxBefore = await page
+      .request.get('/api/v1/categories?type=expense&includeArchived=true')
+      .then((r) => r.json())
+      .then((j: { items: Array<{ id: string; parentId: string | null }> }) =>
+        j.items.filter((c) => !c.parentId).map((c) => c.id).indexOf(archParentCat.id),
+      );
+    const activeRowForSwap = page
+      .locator('div.cursor-pointer')
+      .filter({ hasText: activeOrderName })
+      .first();
+    await activeRowForSwap.getByRole('button', { name: '上移', exact: true }).click();
+    await page.waitForTimeout(300);
+    await activeRowForSwap.getByRole('button', { name: '下移', exact: true }).click();
+    await page.waitForTimeout(300);
+    const activeTopIdxAfter = await page
+      .request.get('/api/v1/categories?type=expense&includeArchived=true')
+      .then((r) => r.json())
+      .then((j: { items: Array<{ id: string; parentId: string | null }> }) =>
+        j.items.filter((c) => !c.parentId).map((c) => c.id).indexOf(archParentCat.id),
+      );
+    expect(activeTopIdxAfter).toBe(activeTopIdxBefore);
+
+    // 直接访问 /transactions（不带参数），验证分类筛选下拉直接包含已归档分类
+    await page.goto('/transactions');
+    if (isMobile) {
+      await page.getByTestId('tx-filter-trigger').click();
+      await page.getByRole('combobox', { name: '抽屉内按分类筛选' }).click();
+    } else {
+      await page.getByRole('combobox', { name: '按分类筛选' }).click();
+    }
+    await expect(page.getByRole('option', { name: new RegExp(`${archParentName}.*已归档`) })).toBeVisible();
+    await page.keyboard.press('Escape');
+    if (isMobile) {
+      await page.getByRole('button', { name: /查看结果/ }).click();
+      await expect(page.getByRole('dialog', { name: '筛选流水' })).toBeHidden();
+    }
+
+    // 编辑该笔使用已归档分类的流水：误点其他分类后原已归档分类仍保留，且按 Tab 不劫持切换收支类型
+    const archRow = page.getByTestId('tx-row').filter({ hasText: archTxNote }).first();
+    await expect(archRow).toBeVisible();
+    await archRow.click();
+    await expect(panel).toBeVisible();
+    await expect(page.getByTestId('quick-add-selected-category')).toContainText(archChildName);
+    await expect(page.getByTestId('quick-add-selected-category')).toContainText('已归档');
+
+    // 误点其他一级分类后，原已归档大类应仍保留在宫格中，并可点回原二级分类
+    await page.getByTestId('cat-btn-cat_exp_food').click();
+    await expect(page.getByTestId(`cat-btn-${archParentCat.id}`)).toBeVisible();
+    await page.getByTestId(`cat-btn-${archParentCat.id}`).click();
+    await expect(page.getByTestId(`cat-child-${archChildCat.id}`)).toBeVisible();
+    await page.getByTestId(`cat-child-${archChildCat.id}`).click();
+    await expect(page.getByTestId('quick-add-selected-category')).toContainText(archChildName);
+
+    // 面板内按 Tab 不应强行切走收支类型
+    await page.getByTestId('cat-btn-cat_exp_food').focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('quick-add-selected-category')).not.toContainText('账户转账');
+    await expect(page.getByTestId('cat-btn-cat_exp_food')).toBeVisible();
+    await page.getByRole('button', { name: '关闭面板' }).click();
+    await expect(panel).toBeHidden();
+
+    // 新增态下已归档大类不应出现在宫格中
+    if (isMobile) {
+      await page.getByTestId('mobile-quick-add-btn').click();
+    } else {
+      await page.keyboard.press('n');
+    }
+    await expect(panel).toBeVisible();
+    await expect(page.getByTestId(`cat-btn-${archParentCat.id}`)).toHaveCount(0);
+    await page.getByRole('button', { name: '关闭面板' }).click();
+    await expect(panel).toBeHidden();
   });
 });
