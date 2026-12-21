@@ -434,11 +434,11 @@ async function handleSeedDefaults() {
           该一级分类下暂无二级分类
         </div>
 
-        <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div v-else class="grid grid-cols-1 2xl:grid-cols-2 gap-2.5">
           <div
             v-for="(child, childIdx) in getChildCategories(activeParent.id)"
             :key="child.id"
-            class="p-2.5 zest-control bg-[var(--zest-surface-2)]/45 flex items-center justify-between gap-2"
+            class="p-2.5 zest-control bg-[var(--zest-surface-2)]/45 flex flex-wrap items-center justify-between gap-2"
             :class="child.isArchived ? 'opacity-55' : ''"
           >
             <div class="flex items-center gap-2.5 min-w-0">
