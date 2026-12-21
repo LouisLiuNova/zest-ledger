@@ -5,10 +5,11 @@ import {
   ReorderCategoriesSchema,
   UpdateCategorySchema,
 } from '@zest/shared';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import crypto from 'node:crypto';
+import type { ZestDb } from '../db/client.js';
 import { categories, transactions } from '../db/schema.js';
-import { seedDefaultCatalog } from '../db/seed.js';
+import { allocateNextSiblingSortOrder, seedDefaultCatalog } from '../db/seed.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { csrfTokenMiddleware, originGuardMiddleware } from '../middleware/csrf.js';
 import type { AppBindings, AppDeps } from '../types.js';
@@ -58,9 +59,15 @@ export function createCategoriesRouter(deps: AppDeps): OpenAPIHono<AppBindings> 
         .orderBy(asc(categories.sortOrder), asc(categories.createdAt), asc(categories.id))
         .all();
 
+      const archivedParentIds = new Set(
+        all.filter((cat) => !cat.parentId && cat.isArchived).map((cat) => cat.id),
+      );
       const items = all.filter((cat) => {
         if (type && cat.type !== type) return false;
-        if (includeArchived !== 'true' && cat.isArchived) return false;
+        if (includeArchived !== 'true') {
+          if (cat.isArchived) return false;
+          if (cat.parentId && archivedParentIds.has(cat.parentId)) return false;
+        }
         return true;
       });
       return c.json({ items }, 200);
@@ -95,24 +102,24 @@ export function createCategoriesRouter(deps: AppDeps): OpenAPIHono<AppBindings> 
         if (parent.type !== body.type) {
           throw new AppError(400, ERROR_CODES.INVALID_HIERARCHY, '子分类收支类型必须与父分类一致');
         }
+        if (parent.isArchived) {
+          throw new AppError(
+            400,
+            ERROR_CODES.INVALID_HIERARCHY,
+            '已归档的父分类下不能新增子分类，请先恢复父分类',
+          );
+        }
       }
 
       const now = Date.now();
       const id = `cat_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
       deps.dbCtx.db.transaction((tx) => {
-        let sortOrder = body.sortOrder;
-        if (sortOrder === undefined) {
-          const siblingCond = body.parentId
-            ? and(eq(categories.type, body.type), eq(categories.parentId, body.parentId))
-            : and(eq(categories.type, body.type), isNull(categories.parentId));
-          const maxRow = tx
-            .select({ maxSort: sql<number | null>`MAX(${categories.sortOrder})` })
-            .from(categories)
-            .where(siblingCond)
-            .get();
-          const nextOrder = (maxRow?.maxSort ?? 0) + 10;
-          sortOrder = Math.min(100000, Math.max(10, nextOrder));
-        }
+        const sortOrder =
+          body.sortOrder !== undefined
+            ? body.sortOrder
+            : allocateNextSiblingSortOrder(tx as unknown as ZestDb, body.type, body.parentId ?? null, {
+                now,
+              });
 
         tx.insert(categories)
           .values({
@@ -152,15 +159,39 @@ export function createCategoriesRouter(deps: AppDeps): OpenAPIHono<AppBindings> 
       const { items } = c.req.valid('json');
       const now = Date.now();
       const uniqueIds = Array.from(new Set(items.map((i) => i.id)));
+      if (uniqueIds.length !== items.length) {
+        throw badRequest('排序列表中包含重复分类');
+      }
       deps.dbCtx.db.transaction((tx) => {
         const existingRows = tx
-          .select({ id: categories.id })
+          .select({
+            id: categories.id,
+            type: categories.type,
+            parentId: categories.parentId,
+          })
           .from(categories)
           .where(inArray(categories.id, uniqueIds))
           .all();
         if (existingRows.length !== uniqueIds.length) {
           throw notFound('包含不存在的分类');
         }
+
+        const metaMap = new Map(existingRows.map((row) => [row.id, row]));
+        const seenSortByGroup = new Map<string, Set<number>>();
+        for (const item of items) {
+          const meta = metaMap.get(item.id)!;
+          const groupKey = `${meta.type}:${meta.parentId ?? 'root'}`;
+          let used = seenSortByGroup.get(groupKey);
+          if (!used) {
+            used = new Set<number>();
+            seenSortByGroup.set(groupKey, used);
+          }
+          if (used.has(item.sortOrder)) {
+            throw badRequest('同级分类的排序值不能重复');
+          }
+          used.add(item.sortOrder);
+        }
+
         for (const item of items) {
           tx.update(categories)
             .set({ sortOrder: item.sortOrder, updatedAt: now })
@@ -216,21 +247,44 @@ export function createCategoriesRouter(deps: AppDeps): OpenAPIHono<AppBindings> 
           if (parent.parentId !== null || parent.type !== existing.type) {
             throw new AppError(400, ERROR_CODES.INVALID_HIERARCHY, '不合法的父分类层级或类型');
           }
+          if (body.parentId !== existing.parentId && parent.isArchived && !existing.isArchived) {
+            throw new AppError(
+              400,
+              ERROR_CODES.INVALID_HIERARCHY,
+              '不能将活跃子分类移动至已归档父分类下',
+            );
+          }
         }
       }
 
-      deps.dbCtx.db
-        .update(categories)
-        .set({
-          ...(body.name !== undefined ? { name: body.name } : {}),
-          ...(body.icon !== undefined ? { icon: body.icon } : {}),
-          ...(body.color !== undefined ? { color: body.color } : {}),
-          ...(body.sortOrder !== undefined ? { sortOrder: body.sortOrder } : {}),
-          ...(body.parentId !== undefined ? { parentId: body.parentId } : {}),
-          updatedAt: Date.now(),
-        })
-        .where(eq(categories.id, id))
-        .run();
+      const now = Date.now();
+      deps.dbCtx.db.transaction((tx) => {
+        const parentChanged =
+          body.parentId !== undefined && body.parentId !== existing.parentId;
+        const nextSortOrder =
+          body.sortOrder !== undefined
+            ? body.sortOrder
+            : parentChanged
+              ? allocateNextSiblingSortOrder(
+                  tx as unknown as ZestDb,
+                  existing.type,
+                  body.parentId ?? null,
+                  { excludeId: id, now },
+                )
+              : undefined;
+
+        tx.update(categories)
+          .set({
+            ...(body.name !== undefined ? { name: body.name } : {}),
+            ...(body.icon !== undefined ? { icon: body.icon } : {}),
+            ...(body.color !== undefined ? { color: body.color } : {}),
+            ...(nextSortOrder !== undefined ? { sortOrder: nextSortOrder } : {}),
+            ...(body.parentId !== undefined ? { parentId: body.parentId } : {}),
+            updatedAt: now,
+          })
+          .where(eq(categories.id, id))
+          .run();
+      });
 
       const item = deps.dbCtx.db.select().from(categories).where(eq(categories.id, id)).get()!;
       return c.json({ item }, 200);
@@ -261,11 +315,27 @@ export function createCategoriesRouter(deps: AppDeps): OpenAPIHono<AppBindings> 
       const existing = deps.dbCtx.db.select().from(categories).where(eq(categories.id, id)).get();
       if (!existing) throw notFound('分类不存在');
 
-      deps.dbCtx.db
-        .update(categories)
-        .set({ isArchived: archived, updatedAt: Date.now() })
-        .where(eq(categories.id, id))
-        .run();
+      const now = Date.now();
+      deps.dbCtx.db.transaction((tx) => {
+        tx.update(categories)
+          .set({ isArchived: archived, updatedAt: now })
+          .where(eq(categories.id, id))
+          .run();
+
+        if (archived && existing.parentId === null) {
+          // 归档一级分类时级联归档其下活跃二级分类，避免产生孤儿活跃子分类
+          tx.update(categories)
+            .set({ isArchived: true, updatedAt: now })
+            .where(and(eq(categories.parentId, id), eq(categories.isArchived, false)))
+            .run();
+        } else if (!archived && existing.parentId !== null) {
+          // 恢复二级分类时若父级已归档，一并恢复父级以维持层级一致性
+          tx.update(categories)
+            .set({ isArchived: false, updatedAt: now })
+            .where(and(eq(categories.id, existing.parentId), eq(categories.isArchived, true)))
+            .run();
+        }
+      });
 
       const item = deps.dbCtx.db.select().from(categories).where(eq(categories.id, id)).get()!;
       return c.json({ item }, 200);
@@ -338,7 +408,10 @@ export function createCategoriesRouter(deps: AppDeps): OpenAPIHono<AppBindings> 
         .from(categories)
         .get()?.count ?? 0;
 
-      seedDefaultCatalog(deps.dbCtx, { includeStarterAccounts: false });
+      seedDefaultCatalog(deps.dbCtx, {
+        includeStarterAccounts: false,
+        appendMissingAtEnd: true,
+      });
 
       const items = deps.dbCtx.db
         .select()

@@ -166,7 +166,7 @@ describe('category deterministic ordering utilities', () => {
     { id: 'cat_inc_1_c1', parentId: 'cat_inc_1', type: 'income', name: '月度工资', sortOrder: 10, createdAt: 100, isArchived: false },
   ];
 
-  test('breaks ties deterministically via sortOrder -> createdAt -> id', () => {
+  test('breaks ties deterministically via sortOrder -> createdAt -> codepoint id', () => {
     const children = sortChildCategories(sampleCategories, 'cat_exp_1');
     expect(children.map((c) => c.id)).toEqual(['cat_exp_1_c1', 'cat_exp_1_c2']);
     expect(
@@ -175,6 +175,19 @@ describe('category deterministic ordering utilities', () => {
         { id: 'a', parentId: null, type: 'expense', name: 'A', sortOrder: 10, createdAt: 100 },
       ),
     ).toBeGreaterThan(0);
+    // 与 SQLite 默认 BINARY ASC 字节序一致：'B' (66) < 'a' (97)，'_' (95) < 'a' (97)
+    expect(
+      compareCategories(
+        { id: 'cat_B', parentId: null, type: 'expense', name: 'B', sortOrder: 10, createdAt: 100 },
+        { id: 'cat_a', parentId: null, type: 'expense', name: 'a', sortOrder: 10, createdAt: 100 },
+      ),
+    ).toBeLessThan(0);
+    expect(
+      compareCategories(
+        { id: 'cat_1_a', parentId: null, type: 'expense', name: '1_a', sortOrder: 10, createdAt: 100 },
+        { id: 'cat_1a', parentId: null, type: 'expense', name: '1a', sortOrder: 10, createdAt: 100 },
+      ),
+    ).toBeLessThan(0);
   });
 
   test('groups children directly under their parent without sortOrder collision and partitions expense before income', () => {

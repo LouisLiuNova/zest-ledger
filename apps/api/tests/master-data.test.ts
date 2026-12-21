@@ -354,6 +354,176 @@ describe('Master data: accounts, credit card helpers, categories, tags & prefere
     });
     expect(badReorder.status).toBe(404);
 
+    // 重复 ID 与同级重复 sortOrder 应返回 400
+    const dupIdReorder = await app.request('/api/v1/categories/reorder', {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        items: [
+          { id: itemA.id, sortOrder: 1 },
+          { id: itemA.id, sortOrder: 2 },
+        ],
+      }),
+    });
+    expect(dupIdReorder.status).toBe(400);
+
+    const dupSortReorder = await app.request('/api/v1/categories/reorder', {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        items: [
+          { id: itemA.id, sortOrder: 50 },
+          { id: itemB.id, sortOrder: 50 },
+        ],
+      }),
+    });
+    expect(dupSortReorder.status).toBe(400);
+
+    dbCtx.close();
+  });
+
+  test('cascades category archive/restore, blocks orphan children, and hides legacy orphans', async () => {
+    const { app, dbCtx, headers } = await setupMasterDataTest();
+
+    // 1. 归档一级分类应级联归档其下二级分类
+    const archParent = await app.request('/api/v1/categories/cat_exp_pet/archive', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ archived: true }),
+    });
+    expect(archParent.status).toBe(200);
+
+    const activeAfterArch = (await (
+      await app.request('/api/v1/categories?type=expense', { headers })
+    ).json()) as { items: Array<{ id: string; parentId: string | null; isArchived: boolean }> };
+    expect(activeAfterArch.items.some((c) => c.id === 'cat_exp_pet')).toBe(false);
+    expect(activeAfterArch.items.some((c) => c.parentId === 'cat_exp_pet')).toBe(false);
+
+    const allAfterArch = (await (
+      await app.request('/api/v1/categories?type=expense&includeArchived=true', { headers })
+    ).json()) as { items: Array<{ id: string; parentId: string | null; isArchived: boolean }> };
+    expect(allAfterArch.items.filter((c) => c.parentId === 'cat_exp_pet').every((c) => c.isArchived)).toBe(
+      true,
+    );
+
+    // 2. 禁止在已归档父分类下新增子分类或移入活跃子分类
+    const addUnderArchived = await app.request('/api/v1/categories', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        parentId: 'cat_exp_pet',
+        type: 'expense',
+        name: '孤儿测试子类',
+      }),
+    });
+    expect(addUnderArchived.status).toBe(400);
+
+    const moveUnderArchived = await app.request('/api/v1/categories/cat_exp_food_coffee', {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ parentId: 'cat_exp_pet' }),
+    });
+    expect(moveUnderArchived.status).toBe(400);
+
+    // 3. 恢复子分类应连带恢复其已归档父分类
+    const restoreChild = await app.request('/api/v1/categories/cat_exp_pet_food/archive', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ archived: false }),
+    });
+    expect(restoreChild.status).toBe(200);
+    const activeAfterRestore = (await (
+      await app.request('/api/v1/categories?type=expense', { headers })
+    ).json()) as { items: Array<{ id: string; isArchived: boolean }> };
+    expect(activeAfterRestore.items.some((c) => c.id === 'cat_exp_pet')).toBe(true);
+    expect(activeAfterRestore.items.some((c) => c.id === 'cat_exp_pet_food')).toBe(true);
+
+    // 4. 模拟历史脏数据（父已归档、子未归档），默认活跃列表应过滤孤儿子分类
+    dbCtx.sqlite.exec(`UPDATE categories SET is_archived = 1 WHERE id = 'cat_exp_pet';`);
+    dbCtx.sqlite.exec(`UPDATE categories SET is_archived = 0 WHERE id = 'cat_exp_pet_care';`);
+    const filteredOrphan = (await (
+      await app.request('/api/v1/categories?type=expense', { headers })
+    ).json()) as { items: Array<{ id: string }> };
+    expect(filteredOrphan.items.some((c) => c.id === 'cat_exp_pet_care')).toBe(false);
+
+    dbCtx.close();
+  });
+
+  test('reallocates sortOrder on parentId change, compacts on cap, and appends missing defaults at end', async () => {
+    const { app, dbCtx, headers } = await setupMasterDataTest();
+
+    // 1. 跨父级迁移与二级升一级时自动分配目标同级末尾 sortOrder
+    const moveRes = await app.request('/api/v1/categories/cat_exp_trans_bike', {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ parentId: 'cat_exp_food' }),
+    });
+    expect(moveRes.status).toBe(200);
+    const moved = ((await moveRes.json()) as { item: { id: string; sortOrder: number } }).item;
+
+    const expenseAfterMove = (await (
+      await app.request('/api/v1/categories?type=expense', { headers })
+    ).json()) as { items: Array<{ id: string; parentId: string | null; sortOrder: number }> };
+    const foodChildren = expenseAfterMove.items.filter((c) => c.parentId === 'cat_exp_food');
+    expect(foodChildren[foodChildren.length - 1]!.id).toBe('cat_exp_trans_bike');
+    expect(new Set(foodChildren.map((c) => c.sortOrder)).size).toBe(foodChildren.length);
+
+    const promoteRes = await app.request('/api/v1/categories/cat_exp_trans_bike', {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ parentId: null }),
+    });
+    expect(promoteRes.status).toBe(200);
+    const expenseAfterPromote = (await (
+      await app.request('/api/v1/categories?type=expense', { headers })
+    ).json()) as { items: Array<{ id: string; parentId: string | null; sortOrder: number }> };
+    const topExpenses = expenseAfterPromote.items.filter((c) => c.parentId === null);
+    expect(topExpenses[topExpenses.length - 1]!.id).toBe('cat_exp_trans_bike');
+    expect(new Set(topExpenses.map((c) => c.sortOrder)).size).toBe(topExpenses.length);
+    expect(moved.sortOrder).toBeGreaterThan(0);
+
+    // 2. 达到 100000 上限时新建同级分类自动紧凑重排，无碰撞
+    await app.request('/api/v1/categories/cat_exp_family', {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ sortOrder: 100000 }),
+    });
+    const newTop = await app.request('/api/v1/categories', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        parentId: null,
+        type: 'expense',
+        name: '上限重排测试',
+        icon: 'star',
+        color: '#6366F1',
+      }),
+    });
+    expect(newTop.status).toBe(201);
+    const afterCap = (await (
+      await app.request('/api/v1/categories?type=expense', { headers })
+    ).json()) as { items: Array<{ id: string; parentId: string | null; sortOrder: number }> };
+    const topsAfterCap = afterCap.items.filter((c) => c.parentId === null);
+    expect(new Set(topsAfterCap.map((c) => c.sortOrder)).size).toBe(topsAfterCap.length);
+    expect(Math.max(...topsAfterCap.map((c) => c.sortOrder))).toBeLessThan(100000);
+
+    // 3. 删除预设大类并补全时应追加到末尾，不插队且不碰撞
+    dbCtx.sqlite.exec(`DELETE FROM categories WHERE parent_id = 'cat_exp_lifestyle';`);
+    dbCtx.sqlite.exec(`DELETE FROM categories WHERE id = 'cat_exp_lifestyle';`);
+    const seedRes = await app.request('/api/v1/categories/seed-defaults', {
+      method: 'POST',
+      headers,
+    });
+    expect(seedRes.status).toBe(200);
+    const seedJson = (await seedRes.json()) as {
+      addedCount: number;
+      items: Array<{ id: string; type: string; parentId: string | null; sortOrder: number }>;
+    };
+    expect(seedJson.addedCount).toBeGreaterThan(0);
+    const topsAfterSeed = seedJson.items.filter((c) => c.type === 'expense' && c.parentId === null);
+    expect(topsAfterSeed[topsAfterSeed.length - 1]!.id).toBe('cat_exp_lifestyle');
+    expect(new Set(topsAfterSeed.map((c) => c.sortOrder)).size).toBe(topsAfterSeed.length);
+
     dbCtx.close();
   });
 });

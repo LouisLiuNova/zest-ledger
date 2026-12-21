@@ -32,7 +32,9 @@ export function compareCategories(a: CategorySortable, b: CategorySortable): num
   const createdA = a.createdAt ?? 0;
   const createdB = b.createdAt ?? 0;
   if (createdA !== createdB) return createdA - createdB;
-  return a.id.localeCompare(b.id);
+  if (a.id < b.id) return -1;
+  if (a.id > b.id) return 1;
+  return 0;
 }
 
 /**
