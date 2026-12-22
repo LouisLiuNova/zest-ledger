@@ -335,6 +335,23 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await expect(page.getByTestId('analytics-mode-year')).toContainText('本年');
     await expect(page.getByTestId('chart-05-heatmap')).toBeVisible();
     await expect(page.getByTestId('annual-heatmap-wrapper').locator('svg').first()).toBeVisible();
+    // 验证热力图季度聚焦与恢复全年
+    const heatmapSummary = page.getByTestId('heatmap-summary');
+    const q1Btn = page.getByTestId('heatmap-quarter-q1');
+    await expect(heatmapSummary).toContainText('年度消费');
+    await expect(q1Btn).toHaveAttribute('aria-pressed', 'false');
+    await q1Btn.click();
+    await expect(q1Btn).toHaveAttribute('aria-pressed', 'true');
+    await expect(heatmapSummary).toContainText('Q1 消费');
+    expect(
+      await page.locator('[data-testid="annual-heatmap-wrapper"] svg rect.vch__day__square.zest-day-dimmed').count(),
+    ).toBeGreaterThan(200);
+    await q1Btn.click();
+    await expect(q1Btn).toHaveAttribute('aria-pressed', 'false');
+    await expect(heatmapSummary).toContainText('年度消费');
+    expect(
+      await page.locator('[data-testid="annual-heatmap-wrapper"] svg rect.vch__day__square.zest-day-dimmed').count(),
+    ).toBe(0);
     await expect(page.getByTestId('chart-02-trend')).toBeVisible();
     await expect(page.getByTestId('chart-01-breakdown')).toBeVisible();
     await expect(page.getByTestId('chart-11-tags-top')).toBeVisible();

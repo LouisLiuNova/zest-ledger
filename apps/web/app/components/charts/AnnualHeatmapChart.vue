@@ -20,8 +20,48 @@ const props = defineProps<{
 const { displayAmount, masked } = usePrivacyMask();
 const { resolvedDark } = useTheme();
 const scrollContainerRef = ref<HTMLElement | null>(null);
-const activeQuarter = ref<number>(Math.min(4, Math.floor(new Date().getMonth() / 3) + 1));
+const heatmapRef = ref<{
+  heatmap?: { calendar?: Array<Array<{ date: Date }>> };
+} | null>(null);
+const selectedQuarter = ref<number | null>(null);
 const selectedDay = ref<{ date: string; amount: number; count: number } | null>(null);
+
+const QUARTERS = [1, 2, 3, 4] as const;
+
+function getQuarterOfMonth(monthIndex: number): number {
+  return Math.floor(monthIndex / 3) + 1;
+}
+
+const summaryStats = computed(() => {
+  if (!props.data) return null;
+  const q = selectedQuarter.value;
+  if (!q) {
+    return {
+      label: `${props.data.year} 年度消费`,
+      totalAmount: props.data.totalAmount,
+      activeDays: props.data.activeDays,
+      zeroExpenseDays: props.data.zeroExpenseDays,
+    };
+  }
+  const startMonth = (q - 1) * 3 + 1;
+  const endMonth = q * 3;
+  let totalAmount = 0;
+  let activeDays = 0;
+  let zeroExpenseDays = 0;
+  for (const d of props.data.days) {
+    const month = Number(d.date.slice(5, 7));
+    if (month < startMonth || month > endMonth) continue;
+    totalAmount += d.amount;
+    if (d.amount > 0) activeDays += 1;
+    else zeroExpenseDays += 1;
+  }
+  return {
+    label: `${props.data.year} Q${q} 消费`,
+    totalAmount,
+    activeDays,
+    zeroExpenseDays,
+  };
+});
 
 const heatmapValues = computed(() =>
   (props.data?.days ?? []).map((d) => ({
@@ -54,7 +94,6 @@ const QUARTER_RATIOS: Record<number, number> = {
 };
 
 function scrollToQuarter(quarter: number, smooth = true) {
-  activeQuarter.value = quarter;
   const el = scrollContainerRef.value;
   if (!el) return;
   const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
@@ -66,6 +105,61 @@ function scrollToQuarter(quarter: number, smooth = true) {
   });
 }
 
+function syncQuarterHighlight() {
+  if (!import.meta.client) return;
+  const container = scrollContainerRef.value;
+  if (!container) return;
+
+  const q = selectedQuarter.value;
+  const targetYear = props.data?.year ?? new Date().getFullYear();
+  const calendar = heatmapRef.value?.heatmap?.calendar;
+
+  const squares = container.querySelectorAll<SVGRectElement>('rect.vch__day__square');
+  for (const rect of squares) {
+    if (!q || !calendar) {
+      rect.classList.remove('zest-day-dimmed');
+      continue;
+    }
+    const weekIdx = Number(rect.dataset.weekIndex);
+    const dayIdx = Number(rect.dataset.dayIndex);
+    const cellDate = calendar[weekIdx]?.[dayIdx]?.date;
+    const inQuarter =
+      cellDate instanceof Date &&
+      cellDate.getFullYear() === targetYear &&
+      getQuarterOfMonth(cellDate.getMonth()) === q;
+    rect.classList.toggle('zest-day-dimmed', !inQuarter);
+  }
+
+  const monthLabels = container.querySelectorAll<SVGTextElement>('text.vch__month__label');
+  for (const label of monthLabels) {
+    if (!q) {
+      label.classList.remove('zest-month-dimmed', 'zest-month-active');
+      continue;
+    }
+    const monthNum = Number.parseInt(label.textContent ?? '', 10);
+    const inQuarter = Number.isFinite(monthNum) && getQuarterOfMonth(monthNum - 1) === q;
+    label.classList.toggle('zest-month-dimmed', !inQuarter);
+    label.classList.toggle('zest-month-active', inQuarter);
+  }
+}
+
+function toggleQuarter(quarter: number) {
+  const nextQuarter = selectedQuarter.value === quarter ? null : quarter;
+  selectedQuarter.value = nextQuarter;
+
+  if (nextQuarter && selectedDay.value) {
+    const month = Number(selectedDay.value.date.slice(5, 7));
+    if (getQuarterOfMonth(month - 1) !== nextQuarter) {
+      selectedDay.value = null;
+    }
+  }
+
+  if (nextQuarter) {
+    scrollToQuarter(nextQuarter, true);
+  }
+  nextTick(syncQuarterHighlight);
+}
+
 function autoScrollToLatest() {
   if (!import.meta.client) return;
   nextTick(() => {
@@ -73,16 +167,21 @@ function autoScrollToLatest() {
     const targetQ =
       props.data?.year === curYear ? Math.min(4, Math.floor(new Date().getMonth() / 3) + 1) : 4;
     scrollToQuarter(targetQ, false);
+    syncQuarterHighlight();
   });
 }
 
 watch(
   () => props.data?.year,
   () => {
+    selectedQuarter.value = null;
     selectedDay.value = null;
     autoScrollToLatest();
   },
 );
+watch([() => props.data, resolvedDark], () => {
+  nextTick(syncQuarterHighlight);
+});
 onMounted(autoScrollToLatest);
 
 function toLocalDateStr(dt: Date): string {
@@ -117,33 +216,41 @@ function formatHeatmapTooltip(item: { date: Date; count?: number }) {
 
 <template>
   <div class="space-y-3" data-testid="annual-heatmap-wrapper">
-    <div v-if="data" class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--zest-fg-muted)]">
+    <div v-if="data && summaryStats" class="flex flex-wrap items-center justify-between gap-2">
+      <div
+        class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--zest-fg-muted)]"
+        data-testid="heatmap-summary"
+      >
         <span>
-          {{ data.year }} 年度消费
-          <strong class="text-[var(--zest-fg)] tabular-nums">{{ displayAmount(data.totalAmount) }}</strong>
+          {{ summaryStats.label }}
+          <strong class="text-[var(--zest-fg)] tabular-nums">{{ displayAmount(summaryStats.totalAmount) }}</strong>
         </span>
         <span>
-          有支出 <strong class="text-[var(--zest-fg)] tabular-nums">{{ data.activeDays }}</strong> 天
+          有支出 <strong class="text-[var(--zest-fg)] tabular-nums">{{ summaryStats.activeDays }}</strong> 天
         </span>
         <span>
-          无支出记录 <strong class="text-emerald-600 dark:text-emerald-400 tabular-nums">{{ data.zeroExpenseDays }}</strong> 天
+          无支出记录
+          <strong class="text-emerald-600 dark:text-emerald-400 tabular-nums">{{ summaryStats.zeroExpenseDays }}</strong>
+          天
         </span>
       </div>
 
-      <!-- 移动端季度快跳胶囊，避免在 640px 画布上盲拖 -->
-      <div class="flex md:hidden items-center gap-1">
+      <!-- 季度聚焦筛选（点击聚焦对应季度并同步统计，再次点击恢复全年） -->
+      <div class="flex items-center gap-1" role="group" aria-label="季度聚焦筛选">
         <button
-          v-for="q in [1, 2, 3, 4]"
+          v-for="q in QUARTERS"
           :key="q"
           type="button"
-          class="px-2 py-0.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors"
+          :aria-pressed="selectedQuarter === q"
+          :title="selectedQuarter === q ? `取消 Q${q} 聚焦，查看全年` : `聚焦 Q${q} 季度`"
+          :data-testid="`heatmap-quarter-q${q}`"
+          class="px-2 py-0.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zest-primary)]"
           :class="
-            activeQuarter === q
+            selectedQuarter === q
               ? 'bg-[var(--zest-primary-soft)] text-[var(--zest-primary)] font-semibold'
-              : 'bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)]'
+              : 'bg-[var(--zest-surface-2)] text-[var(--zest-fg-muted)] hover:text-[var(--zest-fg)]'
           "
-          @click="scrollToQuarter(q)"
+          @click="toggleQuarter(q)"
         >
           Q{{ q }}
         </button>
@@ -156,6 +263,7 @@ function formatHeatmapTooltip(item: { date: Date; count?: number }) {
 
     <div v-else ref="scrollContainerRef" class="zest-heatmap overflow-x-auto py-1">
       <CalendarHeatmap
+        ref="heatmapRef"
         :values="heatmapValues"
         :end-date="endDate"
         :max="Math.max(1000, data.maxDayAmount)"
@@ -208,7 +316,21 @@ function formatHeatmapTooltip(item: { date: Date; count?: number }) {
   color: var(--zest-fg-muted);
   font-size: 11px;
 }
+.zest-heatmap :deep(.vch__month__label) {
+  transition: opacity 180ms ease, fill 180ms ease;
+}
+.zest-heatmap :deep(.vch__month__label.zest-month-dimmed) {
+  opacity: 0.3;
+}
+.zest-heatmap :deep(.vch__month__label.zest-month-active) {
+  fill: var(--zest-fg);
+  font-weight: 600;
+}
 .zest-heatmap :deep(.vch__day__square) {
   outline: none;
+  transition: opacity 180ms ease;
+}
+.zest-heatmap :deep(.vch__day__square.zest-day-dimmed) {
+  opacity: 0.2;
 }
 </style>
