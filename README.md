@@ -36,7 +36,7 @@ bun run cli verify-ledger               # 全量核对 initial_balance + 流水�
 
 ## 生产构建与单容器部署
 
-详见 [自托管与运维指南](docs/self-hosting.md) 与 [系统架构文档](docs/architecture.md)。
+详见 [自托管与运维指南](docs/self-hosting.md)、[系统架构文档](docs/architecture.md) 与 [更新日志](CHANGELOG.md)（生产环境建议拉取稳定标签 `:latest` / `:X.Y.Z`，主干开发尝鲜使用 `:edge`）。
 
 ```bash
 # 一键构建并启动单应用容器（默认仅绑定宿主机 127.0.0.1:3000，局域网直连可设 ZEST_BIND_HOST=0.0.0.0）

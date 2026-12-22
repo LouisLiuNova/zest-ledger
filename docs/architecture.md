@@ -16,5 +16,6 @@
 ## 3. 安全与发布架构
 
 - **认证与会话防护**：单管理员口令采用 Argon2id 哈希；服务端仅存会话令牌 SHA-256 哈希；HTTPS 下自动启用 `__Host-zest_session`（`HttpOnly; Secure; SameSite=Lax`），写操作强制校验 `ZEST_PUBLIC_ORIGIN` 白名单与会话 `X-CSRF-Token`，登录接口具备按客户端 IP 的滑动窗口限流。
+- **有序迁移与升级护航**：SQLite 迁移按严格递增的版本号在独立 `BEGIN IMMEDIATE` 事务中执行并记录至 `schema_migrations` 审计表；既有库升级前自动通过 `VACUUM INTO` 生成 `backups/pre-migrate-*.sqlite3` 快照，且内置 `SchemaVersionTooNewError` 降级保护。
 - **单容器与只读探活**：生产镜像在 `runner` 阶段仅安装 `@zest/api` 生产依赖并托管静态 SPA；`/healthz` 采用只读探活避免 SQLite 写锁竞争；生产模式下 `/api/v1/openapi.json` 受管理员会话保护。
-- **自动化发布流水线**：GitHub Actions 提供 `CI`（类型检查、单测与生产容器冒烟）与 `Publish Docker Image`（通过测试门禁后构建并推送 `linux/amd64` / `linux/arm64` 多架构镜像至 Docker Hub）。
+- **自动化发布流水线**：GitHub Actions 提供可复用 `CI`（版本一致性检查、类型检查、单元/API 测试、桌面+移动端 Playwright E2E 与生产容器冒烟）与 `Publish Docker Image`（通过完整 CI 门禁后构建并推送 `linux/amd64` / `linux/arm64` 多架构镜像；`main` 推 `:edge` / `:main`，仅稳定 `v*` 标签更新 `:latest` 并从 `CHANGELOG.md` 自动创建 GitHub Release）。

@@ -11,7 +11,11 @@ docker compose exec app bun run cli init-admin
 
 ### 方式 B：直接拉取 Docker Hub 多架构预构建镜像（`linux/amd64` / `linux/arm64`）
 
-CI 在合入 `main` 或发布 `v*` 版本标签时会自动推送多架构镜像 `<DOCKERHUB_USERNAME>/zest-ledger:latest` 与版本标签（如 `:0.4.0`）。可在 `compose.yaml` 中将 `image` 替换为对应镜像地址后执行：
+CI 已分离**稳定版**与**主干开发版**两条镜像通道：
+- **生产自托管（推荐）**：拉取 `<DOCKERHUB_USERNAME>/zest-ledger:latest` 或固定版本标签（如 `:0.4.0`），仅在发布正式 `v*` 版本标签并通过全部 CI/E2E 门禁后更新；
+- **开发尝鲜**：拉取 `<DOCKERHUB_USERNAME>/zest-ledger:edge`（或 `:main`），随 `main` 分支合入自动滚动更新，不会影响 `:latest`。
+
+可在 `compose.yaml` 中将 `image` 替换为对应镜像地址后执行：
 
 ```bash
 docker compose pull
@@ -43,6 +47,11 @@ docker compose exec app bun run cli verify-ledger
 ```
 
 恢复时只需停止容器，将备份文件替换 `./data/zest.sqlite3`（并清理旧的 `.sqlite3-wal` / `.sqlite3-shm`），然后重新启动即可。
+
+### 升级前自动快照与降级保护
+
+- 当已有数据库发生 Schema 版本升级时，应用启动迁移前会自动调用 `VACUUM INTO` 在数据目录生成一致性快照：`./data/backups/pre-migrate-v<from>-to-v<to>-<timestamp>.sqlite3`。
+- 若误用旧版本镜像打开已升级的数据库（数据库 `schema_version` 高于程序支持版本），服务会拒绝启动以防止元数据被覆写；此时可升级回对应镜像，或使用 `./data/backups/` 中对应升级前快照执行回滚恢复。
 
 ## 4. 关键环境变量
 
