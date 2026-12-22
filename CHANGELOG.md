@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-22
+
+### Added
+- 新增分版本有序 SQLite 迁移框架与 `schema_migrations` 审计表，在既有文件库升级前自动调用 `VACUUM INTO` 生成 `backups/pre-migrate-*.sqlite3` 快照，并内置 `SchemaVersionTooNewError` 降级保护。
+- 新增 `scripts/release.ts`（`bun run release:check` / `release:version`）支持多包版本与文档一致性检查、一键版本号同步及 `CHANGELOG.md` 章节提取。
+- 新增 `CHANGELOG.md` 完整记录历史版本变更，CI 流水线新增 Playwright 桌面与移动端 E2E 门禁，并为 `v*` 标签自动创建或更新 GitHub Release。
+
+### Changed
+- 将 OpenAPI 规范版本号改为从 `apps/api/package.json` 动态读取，消除硬编码同步点。
+- 分离 Docker Hub 镜像通道：`main` 分支仅推送 `:edge` / `:main` / `:sha-*`，仅稳定 `v*` 版本标签更新 `:latest`；`docker-publish.yml` 通过 `workflow_call` 复用 `ci.yml` 消除重复验证。
+- 同步更新自托管指南、系统架构文档与 README，补充双镜像渠道与升级前自动快照恢复说明。
+
 ## [0.4.0] - 2026-12-22
 
 ### Added
