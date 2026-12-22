@@ -49,7 +49,11 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Build production image
-        run: docker build -t zest-ledger:ci .
+        run: |
+          docker build \
+            --build-arg "ZEST_COMMIT_SHA=${GITHUB_SHA::7}" \
+            --build-arg "ZEST_BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
+            -t zest-ledger:ci .
 
       - name: Run container smoke test
         run: |
@@ -72,6 +76,7 @@ jobs:
 
           curl -fsS http://127.0.0.1:53000/healthz | grep -q '"status":"ok"'
           curl -fsS http://127.0.0.1:53000/ | grep -q 'Zest'
+          curl -fsS http://127.0.0.1:53000/ | grep -q "commitSha:\"${GITHUB_SHA::7}\""
 
           docker exec zest-ci bun run cli init-admin --password 'CiSmokeTestPassword!2026'
           docker exec zest-ci bun run cli verify-ledger
