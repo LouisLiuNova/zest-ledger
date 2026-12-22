@@ -11,11 +11,11 @@ docker compose exec app bun run cli init-admin
 
 ### 方式 B：直接拉取 Docker Hub 多架构预构建镜像（`linux/amd64` / `linux/arm64`）
 
-CI 已分离**稳定版**与**主干开发版**两条镜像通道：
-- **生产自托管（推荐）**：拉取 `<DOCKERHUB_USERNAME>/zest-ledger:latest` 或固定版本标签（如 `:0.4.1`），仅在发布正式 `v*` 版本标签并通过全部 CI/E2E 门禁后更新；
-- **开发尝鲜**：拉取 `<DOCKERHUB_USERNAME>/zest-ledger:edge`（或 `:main`），随 `main` 分支合入自动滚动更新，不会影响 `:latest`。
+CI 仅在发布 GitHub Release 并通过全部质量门禁后，才会自动构建并推送多架构镜像至 Docker Hub：
+- **正式 Release**：推送 `<DOCKERHUB_USERNAME>/zest-ledger:latest`、次版本标签（如 `:0.4`）与精确版本标签（如 `:0.4.1`）；
+- **预发布 Release（Pre-release）**：仅推送对应预发布标签与 `:sha-<短提交>`，不会覆盖 `:latest`。
 
-可在 `compose.yaml` 中将 `image` 替换为对应镜像地址后执行：
+`main` 分支合入仅运行 CI 门禁验证，不触发镜像推送。可在 `compose.yaml` 中将 `image` 替换为对应镜像地址后执行：
 
 ```bash
 docker compose pull
