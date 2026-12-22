@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { ERROR_CODES } from '@zest/shared';
 import { ZodError } from 'zod';
@@ -25,6 +26,11 @@ import { createTemplatesRouter } from './routes/templates.js';
 import { createTransactionsRouter } from './routes/transactions.js';
 import type { AppBindings, AppDeps, SchedulerStatus } from './types.js';
 import { AppError } from './utils/errors.js';
+
+const apiPkg = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+) as { version?: string };
+const API_VERSION = apiPkg.version ?? '0.0.0';
 
 export interface CreateAppOptions {
   config: AppConfig;
@@ -133,7 +139,7 @@ export function createApp(options: CreateAppOptions): OpenAPIHono<AppBindings> {
     openapi: '3.1.0',
     info: {
       title: 'Zest 轻柚 API',
-      version: '0.4.0',
+      version: API_VERSION,
       description: '个人单用户私有部署记账应用 REST API',
     },
   });
