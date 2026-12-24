@@ -18,7 +18,13 @@ export const CreateAccountSchema = z.object({
   name: z.string().trim().min(1, '账户名称不能为空').max(50),
   accountType: z.enum(ACCOUNT_TYPES),
   initialBalance: z.number().int().min(-900_000_000_000).max(900_000_000_000).default(0),
-  creditLimit: z.number().int().min(0).max(900_000_000_000).nullable().optional(),
+  creditLimit: z
+    .number()
+    .int()
+    .positive('信用额度必须大于 0')
+    .max(900_000_000_000)
+    .nullable()
+    .optional(),
   statementDay: z.number().int().min(1).max(31).nullable().optional(),
   dueDay: z.number().int().min(1).max(31).nullable().optional(),
   includeInNetWorth: z.boolean().default(true),

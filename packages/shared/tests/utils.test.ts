@@ -7,6 +7,7 @@ import {
 } from '../src/constants/index.js';
 import {
   advanceRecurringDate,
+  appendCalculatorToken,
   buildCategoryTreeOptions,
   compareCategories,
   evaluateExpressionToFen,
@@ -18,10 +19,13 @@ import {
   getYearBounds,
   hasPendingOperator,
   listMonthsBack,
+  normalizeExpression,
   parseYuanToFen,
+  sanitizeAmountInput,
   sortChildCategories,
   sortTopCategories,
   toBizDate,
+  validateAmountExpression,
 } from '../src/utils/index.js';
 
 describe('money utilities', () => {
@@ -66,6 +70,87 @@ describe('calculator utilities', () => {
     expect(() => evaluateExpressionToFen('0')).toThrow();
     expect(evaluateExpressionToFen('0', { allowZero: true })).toBe(0);
     expect(() => evaluateExpressionToFen('process.exit(1)')).toThrow();
+  });
+
+  test('normalizes currency symbols, commas and fullwidth characters', () => {
+    expect(normalizeExpression('¥1,234.56')).toBe('1234.56');
+    expect(normalizeExpression('￥１，２３４．５０＋１０')).toBe('1234.50+10');
+    expect(evaluateExpressionToFen('¥1,234.56')).toBe(123456);
+    expect(evaluateExpressionToFen('（１０＋２０）×３')).toBe(9000);
+  });
+
+  test('enforces strict two decimals for plain numbers while keeping arithmetic precision', () => {
+    expect(() => evaluateExpressionToFen('12.345')).toThrow('金额最多支持两位小数');
+    expect(() => evaluateExpressionToFen('-0.005', { allowNegative: true })).toThrow(
+      '金额最多支持两位小数',
+    );
+    expect(evaluateExpressionToFen('12.345', { strictPlainDecimals: false })).toBe(1235);
+    expect(evaluateExpressionToFen('100÷3')).toBe(3333);
+    expect(evaluateExpressionToFen('200×0.875')).toBe(17500);
+  });
+
+  test('appends calculator tokens with decimal, leading-zero, operator and length constraints', () => {
+    // 空串与前导负号
+    expect(appendCalculatorToken('', '-', { allowNegative: false })).toBe('');
+    expect(appendCalculatorToken('', '-', { allowNegative: true })).toBe('-');
+    expect(appendCalculatorToken('-', '×', { allowNegative: true })).toBe('-');
+    expect(appendCalculatorToken('-', '+', { allowNegative: true })).toBe('');
+
+    // 小数点补 0 与防重
+    expect(appendCalculatorToken('', '.')).toBe('0.');
+    expect(appendCalculatorToken('-', '.', { allowNegative: true })).toBe('-0.');
+    expect(appendCalculatorToken('12+', '.')).toBe('12+0.');
+    expect(appendCalculatorToken('12.3', '.')).toBe('12.3');
+
+    // 前导零折叠
+    expect(appendCalculatorToken('0', '0')).toBe('0');
+    expect(appendCalculatorToken('0', '5')).toBe('5');
+    expect(appendCalculatorToken('12+0', '7')).toBe('12+7');
+
+    // 普通操作数最多 2 位小数，乘除系数最多 4 位小数
+    expect(appendCalculatorToken('12.34', '5')).toBe('12.34');
+    expect(appendCalculatorToken('100×0.875', '5')).toBe('100×0.8755');
+    expect(appendCalculatorToken('100×0.8755', '9')).toBe('100×0.8755');
+    expect(appendCalculatorToken('100*0.12', '3')).toBe('100*0.123');
+    expect(appendCalculatorToken('100/1.2345', '6')).toBe('100/1.2345');
+
+    // 整数位最多 10 位
+    expect(appendCalculatorToken('1234567890', '1')).toBe('1234567890');
+
+    // 运算符映射与替换
+    expect(appendCalculatorToken('12', '*')).toBe('12×');
+    expect(appendCalculatorToken('12', '/')).toBe('12÷');
+    expect(appendCalculatorToken('12+', '-')).toBe('12-');
+  });
+
+  test('sanitizes desktop amount input and validates expressions uniformly', () => {
+    expect(sanitizeAmountInput('¥1,234.56abc')).toBe('1234.56');
+    expect(sanitizeAmountInput('-100-20', { allowNegative: false })).toBe('100-20');
+    expect(sanitizeAmountInput('-100-20', { allowNegative: true })).toBe('-100-20');
+    expect(sanitizeAmountInput('１２．３４')).toBe('12.34');
+
+    expect(validateAmountExpression('', { allowEmpty: true })).toEqual({
+      ok: true,
+      fen: null,
+      formatted: '',
+    });
+    expect(validateAmountExpression('')).toEqual({
+      ok: false,
+      error: '请输入有效金额',
+    });
+    expect(validateAmountExpression('18.5+6')).toEqual({
+      ok: true,
+      fen: 2450,
+      formatted: '24.5',
+    });
+    expect(validateAmountExpression('0')).toEqual({
+      ok: false,
+      error: '金额必须大于 0',
+    });
+    expect(validateAmountExpression('12.345')).toEqual({
+      ok: false,
+      error: '金额最多支持两位小数',
+    });
   });
 });
 

@@ -11,13 +11,125 @@ type Token =
   | { kind: 'op'; value: '+' | '-' | '*' | '/' }
   | { kind: 'paren'; value: '(' | ')' };
 
-export function normalizeExpression(raw: string): string {
+function toHalfWidth(raw: string): string {
   return raw
-    .replace(/\s+/g, '')
-    .replace(/×/g, '*')
-    .replace(/÷/g, '/')
+    .replace(/[\uFF10-\uFF19]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/．/g, '.')
+    .replace(/＋/g, '+')
     .replace(/－/g, '-')
-    .replace(/＋/g, '+');
+    .replace(/（/g, '(')
+    .replace(/）/g, ')');
+}
+
+export function normalizeExpression(raw: string): string {
+  return toHalfWidth(raw)
+    .replace(/\s+/g, '')
+    .replace(/[,，¥￥]/g, '')
+    .replace(/×/g, '*')
+    .replace(/÷/g, '/');
+}
+
+/**
+ * 桌面端输入框实时字符清洗：全角转半角、去除货币符号与千分位逗号、仅保留数字与运算符
+ */
+export function sanitizeAmountInput(
+  raw: string,
+  options: { allowNegative?: boolean } = {},
+): string {
+  const { allowNegative = false } = options;
+  let cleaned = toHalfWidth(raw)
+    .replace(/[,，¥￥]/g, '')
+    .replace(/[^0-9.+\-×÷*/()\s]/g, '');
+  if (!allowNegative) {
+    cleaned = cleaned.replace(/^-+/, '');
+  }
+  return cleaned;
+}
+
+/**
+ * 统一内置数字键盘与物理键盘的按键拼接规则：
+ * - 禁止同一操作数重复小数点；空串/运算符后按 . 自动补 0.
+ * - 自动折叠当前操作数无意义前导零（005 -> 5）
+ * - 普通操作数小数位最多 maxDecimals（默认 2），紧跟 ×/÷ 后的系数最多 factorMaxDecimals（默认 4）
+ * - 整数位最多 maxIntDigits（默认 10，匹配 90 亿元上限）
+ */
+export function appendCalculatorToken(
+  current: string,
+  token: string,
+  options: {
+    allowNegative?: boolean;
+    maxDecimals?: number;
+    factorMaxDecimals?: number;
+    maxIntDigits?: number;
+  } = {},
+): string {
+  const {
+    allowNegative = false,
+    maxDecimals = 2,
+    factorMaxDecimals = 4,
+    maxIntDigits = 10,
+  } = options;
+
+  const mappedToken = token === '*' ? '×' : token === '/' ? '÷' : token;
+
+  if (mappedToken === '.') {
+    if (!current || current === '-') {
+      return `${current}0.`;
+    }
+    const parts = current.split(/[+\-×÷*/]/);
+    const lastPart = parts[parts.length - 1] ?? '';
+    if (lastPart.includes('.')) return current;
+    if (!lastPart) {
+      return `${current}0.`;
+    }
+    return `${current}.`;
+  }
+
+  if (mappedToken === '+' || mappedToken === '-' || mappedToken === '×' || mappedToken === '÷') {
+    if (!current) {
+      return mappedToken === '-' && allowNegative ? '-' : '';
+    }
+    if (current === '-') {
+      return mappedToken === '+' ? '' : '-';
+    }
+    if (/[+\-×÷*/]$/.test(current)) {
+      return current.slice(0, -1) + mappedToken;
+    }
+    return current + mappedToken;
+  }
+
+  if (/^[0-9]$/.test(mappedToken)) {
+    let lastOpIdx = -1;
+    for (let i = current.length - 1; i >= 0; i -= 1) {
+      const ch = current[i]!;
+      if (ch === '+' || ch === '-' || ch === '×' || ch === '÷' || ch === '*' || ch === '/') {
+        lastOpIdx = i;
+        break;
+      }
+    }
+    const lastPart = current.slice(lastOpIdx + 1);
+    const prevOp = lastOpIdx >= 0 ? current[lastOpIdx]! : '';
+    const decLimit =
+      prevOp === '×' || prevOp === '÷' || prevOp === '*' || prevOp === '/'
+        ? factorMaxDecimals
+        : maxDecimals;
+
+    if (lastPart.includes('.')) {
+      const frac = lastPart.slice(lastPart.indexOf('.') + 1);
+      if (frac.length >= decLimit) return current;
+      return current + mappedToken;
+    }
+
+    if (lastPart === '0') {
+      if (mappedToken === '0') return current;
+      return current.slice(0, -1) + mappedToken;
+    }
+
+    if (lastPart.length >= maxIntDigits) return current;
+    return current + mappedToken;
+  }
+
+  return current;
 }
 
 export function hasPendingOperator(raw: string): boolean {
@@ -196,16 +308,27 @@ function evaluateTokens(tokens: Token[]): bigint {
 }
 
 /**
- * 将算式求值并四舍五入转换为整数“分”（默认要求严格正数，allowZero 可放行 0）
+ * 将算式求值并四舍五入转换为整数“分”（默认要求严格正数，allowZero 可放行 0）。
+ * 默认 strictPlainDecimals = true：无四则运算符的纯数字最多支持两位小数；含运算符算式保留 6 位中间精度。
  */
 export function evaluateExpressionToFen(
   raw: string,
-  options: { allowZero?: boolean; allowNegative?: boolean } = {},
+  options: { allowZero?: boolean; allowNegative?: boolean; strictPlainDecimals?: boolean } = {},
 ): number {
-  const { allowZero = false, allowNegative = false } = options;
+  const { allowZero = false, allowNegative = false, strictPlainDecimals = true } = options;
   const norm = normalizeExpression(raw);
   if (!norm) {
     throw new Error('请输入金额');
+  }
+  if (strictPlainDecimals && !hasPendingOperator(norm)) {
+    const unsigned = norm.replace(/^[+-]/, '');
+    const dotIdx = unsigned.indexOf('.');
+    if (dotIdx !== -1 && unsigned.indexOf('.', dotIdx + 1) === -1) {
+      const frac = unsigned.slice(dotIdx + 1);
+      if (frac.length > 2) {
+        throw new Error('金额最多支持两位小数');
+      }
+    }
   }
   const tokens = tokenize(norm);
   if (tokens.length === 0) {
@@ -233,14 +356,7 @@ export function evaluateExpressionToFen(
   return Number(fenBig);
 }
 
-/**
- * 将算式求值为标准两位小数元字符串（用于计算器显示回填）
- */
-export function evaluateExpressionToYuanString(
-  raw: string,
-  options: { allowZero?: boolean; allowNegative?: boolean } = {},
-): string {
-  const fen = evaluateExpressionToFen(raw, options);
+function formatFenToTrimmedYuan(fen: number): string {
   const absFen = Math.abs(fen);
   const intPart = Math.floor(absFen / 100);
   const fracPart = absFen % 100;
@@ -248,4 +364,52 @@ export function evaluateExpressionToYuanString(
   if (fracPart === 0) return `${sign}${intPart}`;
   const fracStr = String(fracPart).padStart(2, '0').replace(/0+$/, '');
   return `${sign}${intPart}.${fracStr}`;
+}
+
+/**
+ * 将算式求值为标准两位小数元字符串（用于计算器显示回填）
+ */
+export function evaluateExpressionToYuanString(
+  raw: string,
+  options: { allowZero?: boolean; allowNegative?: boolean; strictPlainDecimals?: boolean } = {},
+): string {
+  const fen = evaluateExpressionToFen(raw, options);
+  return formatFenToTrimmedYuan(fen);
+}
+
+/**
+ * 统一封装金额/算式输入校验与格式化，避免各业务页面重复 try/catch
+ */
+export function validateAmountExpression(
+  raw: string,
+  options: {
+    allowZero?: boolean;
+    allowNegative?: boolean;
+    allowEmpty?: boolean;
+    strictPlainDecimals?: boolean;
+  } = {},
+): { ok: true; fen: number | null; formatted: string } | { ok: false; error: string } {
+  const {
+    allowZero = false,
+    allowNegative = false,
+    allowEmpty = false,
+    strictPlainDecimals = true,
+  } = options;
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    if (allowEmpty) {
+      return { ok: true, fen: null, formatted: '' };
+    }
+    return { ok: false, error: '请输入有效金额' };
+  }
+  try {
+    const fen = evaluateExpressionToFen(trimmed, {
+      allowZero,
+      allowNegative,
+      strictPlainDecimals,
+    });
+    return { ok: true, fen, formatted: formatFenToTrimmedYuan(fen) };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : '请输入有效金额' };
+  }
 }
