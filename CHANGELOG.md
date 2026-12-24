@@ -4,6 +4,21 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
+### Added
+- 共享包新增 `normalizeExpression`、`appendCalculatorToken`、`sanitizeAmountInput` 与 `validateAmountExpression` 工具，支持自动清洗货币符号、千分位逗号与全角字符，并严格约束纯数字两位小数精度（保留乘除算式系数运算精度）。
+- 补充余额调整异常算式、转账手续费内置键盘 `Esc` 嵌套弹窗隔离、桌面物理键盘输入约束与预算零值拦截等端到端回归用例。
+
+### Changed
+- 调整 CI 与容器发布策略：Docker 多架构镜像构建与推送改为仅在发布 GitHub Release（`published`）并通过完整 CI 门禁后触发，`main` 分支合入仅运行质量门禁；同步更新 README、架构文档与自托管运维指南。
+- 收紧账户信用额度（`creditLimit`）校验为严格大于 0，并在服务端对余额调整施加单次 90 亿元差额上限。
+
+### Fixed
+- 统一全站数字金额输入的内置计算器键盘覆盖、实时输入校验、行内错误提示与业务语义约束（记一笔手续费、账户余额调整、月度/分类预算、模板表单等）。
+- 创建与更新非信用卡账户时自动清理 `creditLimit` / `statementDay` / `dueDay` 专属字段，防止跨类型脏数据残留。
+- 修复 `docker-publish.yml` 在发布 Pre-release 时未依据 `RELEASE_IS_PRERELEASE` 将 `ZEST_RELEASE_CHANNEL` 设为 `dev` 的问题。
+
 ## [0.4.1] - 2026-12-22
 
 ### Added

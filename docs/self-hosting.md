@@ -12,7 +12,7 @@ docker compose exec app bun run cli init-admin
 ### 方式 B：直接拉取 Docker Hub 多架构预构建镜像（`linux/amd64` / `linux/arm64`）
 
 CI 仅在发布 GitHub Release 并通过全部质量门禁后，才会自动构建并推送多架构镜像至 Docker Hub：
-- **正式 Release**：推送 `<DOCKERHUB_USERNAME>/zest-ledger:latest`、次版本标签（如 `:0.4`）与精确版本标签（如 `:0.4.1`）；
+- **正式 Release**：推送 `<DOCKERHUB_USERNAME>/zest-ledger:latest`、次版本标签（如 `:0.5`）与精确版本标签（如 `:0.5.0`）；
 - **预发布 Release（Pre-release）**：仅推送对应预发布标签与 `:sha-<短提交>`，不会覆盖 `:latest`。
 
 `main` 分支合入仅运行 CI 门禁验证，不触发镜像推送。可在 `compose.yaml` 中将 `image` 替换为对应镜像地址后执行：

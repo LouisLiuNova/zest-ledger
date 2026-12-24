@@ -77,7 +77,9 @@ jobs:
               if [[ "${TAG_VER}" == *-* ]]; then
                 PRERELEASE="${TAG_VER#*-}"
               fi
-              if [[ -n "${PRERELEASE}" ]] && echo "${PRERELEASE}" | grep -Eq '(^|[.-])[Dd][Ee][Vv][0-9]*($|[.-])'; then
+              if [[ "${RELEASE_IS_PRERELEASE}" == "true" ]]; then
+                RELEASE_CHANNEL="dev"
+              elif [[ -n "${PRERELEASE}" ]] && echo "${PRERELEASE}" | grep -Eq '(^|[.-])[Dd][Ee][Vv][0-9]*($|[.-])'; then
                 RELEASE_CHANNEL="dev"
               else
                 RELEASE_CHANNEL="stable"
