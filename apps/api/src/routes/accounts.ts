@@ -133,6 +133,7 @@ export function createAccountsRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
         .get();
       if (!grp) throw notFound('所属账户分组不存在');
 
+      const isCredit = body.accountType === 'credit';
       const now = Date.now();
       const id = `acc_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
       deps.dbCtx.db
@@ -144,9 +145,9 @@ export function createAccountsRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
           accountType: body.accountType,
           initialBalance: body.initialBalance,
           currentBalance: body.initialBalance,
-          creditLimit: body.creditLimit ?? null,
-          statementDay: body.statementDay ?? null,
-          dueDay: body.dueDay ?? null,
+          creditLimit: isCredit ? body.creditLimit ?? null : null,
+          statementDay: isCredit ? body.statementDay ?? null : null,
+          dueDay: isCredit ? body.dueDay ?? null : null,
           includeInNetWorth: body.includeInNetWorth,
           icon: body.icon,
           color: body.color,
@@ -194,15 +195,22 @@ export function createAccountsRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
         if (!grp) throw notFound('目标账户分组不存在');
       }
 
+      const effectiveAccountType = body.accountType ?? existing.accountType;
+      const isCredit = effectiveAccountType === 'credit';
+
       deps.dbCtx.db
         .update(accounts)
         .set({
           ...(body.groupId !== undefined ? { groupId: body.groupId } : {}),
           ...(body.name !== undefined ? { name: body.name } : {}),
           ...(body.accountType !== undefined ? { accountType: body.accountType } : {}),
-          ...(body.creditLimit !== undefined ? { creditLimit: body.creditLimit } : {}),
-          ...(body.statementDay !== undefined ? { statementDay: body.statementDay } : {}),
-          ...(body.dueDay !== undefined ? { dueDay: body.dueDay } : {}),
+          ...(!isCredit
+            ? { creditLimit: null, statementDay: null, dueDay: null }
+            : {
+                ...(body.creditLimit !== undefined ? { creditLimit: body.creditLimit } : {}),
+                ...(body.statementDay !== undefined ? { statementDay: body.statementDay } : {}),
+                ...(body.dueDay !== undefined ? { dueDay: body.dueDay } : {}),
+              }),
           ...(body.includeInNetWorth !== undefined
             ? { includeInNetWorth: body.includeInNetWorth }
             : {}),
@@ -341,6 +349,9 @@ export function createAccountsRouter(deps: AppDeps): OpenAPIHono<AppBindings> {
 
         const direction = signedDelta > 0 ? 'increase' : 'decrease';
         const absAmount = Math.abs(signedDelta);
+        if (absAmount > 900_000_000_000) {
+          throw badRequest('单次余额调整差额不能超过 90 亿元上限');
+        }
         const now = Date.now();
         const occurredAt = body.occurredAt ?? now;
         const bizDate = toBizDate(occurredAt, timezone);

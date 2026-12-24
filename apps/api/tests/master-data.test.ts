@@ -105,6 +105,87 @@ describe('Master data: accounts, credit card helpers, categories, tags & prefere
     });
     expect(archRes.status).toBe(200);
 
+    // 5. 非信用卡账户创建与切换类型时自动清理信用字段；信用额度为 0 应拒绝（400）
+    const nonCreditRes = await app.request('/api/v1/accounts', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        groupId: 'grp_bank',
+        name: '普通储蓄卡',
+        accountType: 'debit',
+        creditLimit: 500000,
+        statementDay: 10,
+        dueDay: 28,
+      }),
+    });
+    expect(nonCreditRes.status).toBe(201);
+    const nonCreditItem = ((await nonCreditRes.json()) as {
+      item: { creditLimit: number | null; statementDay: number | null; dueDay: number | null };
+    }).item;
+    expect(nonCreditItem.creditLimit).toBeNull();
+    expect(nonCreditItem.statementDay).toBeNull();
+    expect(nonCreditItem.dueDay).toBeNull();
+
+    const zeroLimitRes = await app.request('/api/v1/accounts', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        groupId: 'grp_credit',
+        name: '零额度测试卡',
+        accountType: 'credit',
+        creditLimit: 0,
+      }),
+    });
+    expect(zeroLimitRes.status).toBe(400);
+
+    const creditRes = await app.request('/api/v1/accounts', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        groupId: 'grp_credit',
+        name: '正常信用卡',
+        accountType: 'credit',
+        creditLimit: 3000000,
+        statementDay: 5,
+        dueDay: 25,
+      }),
+    });
+    expect(creditRes.status).toBe(201);
+    const creditAcc = ((await creditRes.json()) as { item: { id: string } }).item;
+
+    const switchToDebitRes = await app.request(`/api/v1/accounts/${creditAcc.id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ accountType: 'debit' }),
+    });
+    expect(switchToDebitRes.status).toBe(200);
+    const switchedItem = ((await switchToDebitRes.json()) as {
+      item: { creditLimit: number | null; statementDay: number | null; dueDay: number | null };
+    }).item;
+    expect(switchedItem.creditLimit).toBeNull();
+    expect(switchedItem.statementDay).toBeNull();
+    expect(switchedItem.dueDay).toBeNull();
+
+    // 6. 单次余额调整差额超过 90 亿元上限应返回 400
+    const extremeAccRes = await app.request('/api/v1/accounts', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        groupId: 'grp_bank',
+        name: '极值测试账户',
+        accountType: 'debit',
+        initialBalance: -600_000_000_000,
+      }),
+    });
+    expect(extremeAccRes.status).toBe(201);
+    const extremeAcc = ((await extremeAccRes.json()) as { item: { id: string } }).item;
+    const overflowAdjRes = await app.request(`/api/v1/accounts/${extremeAcc.id}/adjust-balance`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ targetBalance: 600_000_000_000, note: '超上限差额测试' }),
+    });
+    expect(overflowAdjRes.status).toBe(400);
+
     dbCtx.close();
   });
 
