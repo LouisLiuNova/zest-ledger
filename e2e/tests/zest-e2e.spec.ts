@@ -219,9 +219,23 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await openSettingsSection('templates');
     await expect(page.getByText('早餐咖啡')).toBeVisible();
 
-    // 2. 账户页：余额调整计算器键盘（支持算式与实时差额预览） + 一键还款
+    // 2. 账户页：余额调整计算器键盘（支持算式、实时差额预览与非法算式行内报错） + 一键还款
     await page.goto('/accounts');
     await page.getByRole('button', { name: '余额调整' }).first().click();
+    if (!isMobile) {
+      const adjInput = page.getByTestId('adjust-balance-input');
+      // 粘贴含货币符号与千分位逗号的字符串自动清洗
+      await adjInput.fill('¥1,234.56');
+      await expect(adjInput).toHaveValue('1234.56');
+      // 输入除零算式显示明确行内错误文案
+      await adjInput.fill('10/0');
+      await adjInput.blur();
+      await expect(page.getByTestId('adjust-balance-input-error')).toContainText('除数不能为 0');
+      // 输入纯数字 3 位小数被严格拒绝
+      await adjInput.fill('12.345');
+      await adjInput.blur();
+      await expect(page.getByTestId('adjust-balance-input-error')).toContainText('两位小数');
+    }
     await page.getByTestId('adjust-balance-input-calc-btn').click();
     const calcSheet = page.getByTestId('amount-calculator-sheet');
     await expect(calcSheet).toBeVisible();
@@ -238,6 +252,21 @@ test.describe('Zest 轻柚 full E2E verification', () => {
 
     await page.getByRole('button', { name: '去还款' }).first().click();
     const repayPanel = page.getByTestId('quick-add-panel');
+    await expect(repayPanel).toBeVisible();
+    // 转账手续费内置数字键盘 + Esc 嵌套弹窗隔离验证
+    await repayPanel.getByRole('button', { name: '+ 手续费' }).click();
+    await expect(repayPanel.getByTestId('quick-add-fee-input')).toBeVisible();
+    await repayPanel.getByTestId('quick-add-fee-input-calc-btn').click();
+    const feeSheet = page.getByTestId('amount-calculator-sheet');
+    await expect(feeSheet).toBeVisible();
+    for (const ch of ['1', '.', '5', '+', '0', '.', '5']) {
+      await feeSheet.getByRole('button', { name: ch, exact: true }).click();
+    }
+    await feeSheet.getByTestId('amount-keypad-confirm').click();
+    await expect(feeSheet.getByTestId('amount-calculator-display')).toContainText('2');
+    // 按 Esc 仅关闭手续费计算器弹窗，不能误关闭外层记一笔面板
+    await page.keyboard.press('Escape');
+    await expect(feeSheet).toBeHidden();
     await expect(repayPanel).toBeVisible();
     await page.getByRole('button', { name: '关闭面板' }).click();
     await expect(repayPanel).toBeHidden();
@@ -269,6 +298,18 @@ test.describe('Zest 轻柚 full E2E verification', () => {
 
     await page.getByTestId('cat-btn-cat_exp_food').click();
     await page.getByTestId('cat-child-cat_exp_food_coffee').click();
+
+    // 桌面物理键盘规则校验：拦截开头负号、防重复小数点、纯操作数限制 2 位小数
+    if (!isMobile) {
+      await page.keyboard.press('-');
+      await expect(page.getByTestId('quick-add-amount-display')).toContainText('0.00');
+      for (const key of ['1', '.', '.', '2', '3', '4']) {
+        await page.keyboard.press(key);
+      }
+      await expect(page.getByTestId('quick-add-amount-display')).toContainText('1.23');
+      await page.keyboard.press('Delete');
+      await expect(page.getByTestId('quick-add-amount-display')).toContainText('0.00');
+    }
 
     // 先输入数字再点击 AC 清零
     await panel.getByRole('button', { name: '9', exact: true }).click();
@@ -307,8 +348,18 @@ test.describe('Zest 轻柚 full E2E verification', () => {
     await undoBtn.click();
     await expect(page.getByText('已撤回该笔记录')).toBeVisible();
 
-    // 4. 验证待确认周期账单核对入账 + 周期规则表单分类层级有序且切换收支类型自动联动
+    // 4. 验证预算页分类预算禁止 0 值并高亮定位 + 待确认周期账单核对入账 + 周期规则表单分类层级有序且切换收支类型自动联动
     await page.goto('/budgets');
+    if (!isMobile) {
+      const foodBudgetInput = page.getByTestId('cat-budget-input-cat_exp_food');
+      await foodBudgetInput.fill('0');
+      await foodBudgetInput.blur();
+      await expect(page.getByTestId('cat-budget-input-cat_exp_food-error')).toContainText('大于 0');
+      await page.getByRole('button', { name: '保存预算' }).click();
+      await expect(page.getByTestId('cat-budget-input-cat_exp_food-error')).toBeVisible();
+      await foodBudgetInput.fill('');
+      await expect(page.getByTestId('cat-budget-input-cat_exp_food-error')).toHaveCount(0);
+    }
     await page.getByRole('radio', { name: /周期记账/ }).click();
     await expect(page.getByTestId('pending-recurring-item').first()).toBeVisible();
     await page.getByRole('button', { name: '新建周期规则' }).click();

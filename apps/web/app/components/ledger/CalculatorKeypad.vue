@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { evaluateExpressionToYuanString, hasPendingOperator } from '@zest/shared';
+import {
+  appendCalculatorToken,
+  evaluateExpressionToYuanString,
+  hasPendingOperator,
+} from '@zest/shared';
 import { Check, Delete, PlusCircle } from 'lucide-vue-next';
 
 const props = withDefaults(
@@ -32,36 +36,12 @@ const emit = defineEmits<{
 const hasOperator = computed(() => hasPendingOperator(props.expression));
 
 function appendToken(token: string) {
-  const cur = props.expression;
-  if (token === '.') {
-    const parts = cur.split(/[+\-×÷*/]/);
-    const lastPart = parts[parts.length - 1] ?? '';
-    if (lastPart.includes('.')) return;
-    const base = !cur || cur === '-' ? `${cur}0` : cur;
-    emit('update:expression', base + '.');
-    return;
+  const next = appendCalculatorToken(props.expression, token, {
+    allowNegative: props.allowNegative,
+  });
+  if (next !== props.expression) {
+    emit('update:expression', next);
   }
-
-  if (['+', '-', '×', '÷'].includes(token)) {
-    if (!cur) {
-      if (token === '-' && props.allowNegative) {
-        emit('update:expression', '-');
-      }
-      return;
-    }
-    if (cur === '-') {
-      if (token === '+') emit('update:expression', '');
-      return;
-    }
-    if (/[+\-×÷*/]$/.test(cur)) {
-      emit('update:expression', cur.slice(0, -1) + token);
-      return;
-    }
-    emit('update:expression', cur + token);
-    return;
-  }
-
-  emit('update:expression', cur + token);
 }
 
 function backspace() {

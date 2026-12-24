@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import {
+  appendCalculatorToken,
   evaluateExpressionToFen,
   evaluateExpressionToYuanString,
   hasPendingOperator,
   sortChildCategories,
   sortTopCategories,
+  validateAmountExpression,
 } from '@zest/shared';
 import {
   ArrowLeftRight,
@@ -44,6 +46,7 @@ const expandedParentId = ref<string | null>(null);
 const childTrayRef = ref<HTMLElement | null>(null);
 const showTagPicker = ref(false);
 const showFeeInput = ref(false);
+const feeError = ref('');
 const canRetry = ref(false);
 const compactSoftKeyboardOpen = ref(false);
 const noteInputRef = ref<HTMLInputElement | null>(null);
@@ -158,7 +161,10 @@ const livePreviewYuan = computed(() => {
   if (!draft.value.expression) return '';
   if (!hasPendingOperator(draft.value.expression)) return '';
   try {
-    return `= ¥${evaluateExpressionToYuanString(draft.value.expression)}`;
+    return `= ¥${evaluateExpressionToYuanString(draft.value.expression, {
+      allowZero: true,
+      allowNegative: true,
+    })}`;
   } catch {
     return '';
   }
@@ -184,6 +190,7 @@ watch(isOpen, (open) => {
   if (open) {
     showTagPicker.value = false;
     showFeeInput.value = Boolean(draft.value.feeExpression);
+    feeError.value = '';
     canRetry.value = false;
     compactSoftKeyboardOpen.value = false;
     syncCategoryExpansion(true);
@@ -191,10 +198,18 @@ watch(isOpen, (open) => {
     expandedParentId.value = null;
     showTagPicker.value = false;
     showFeeInput.value = false;
+    feeError.value = '';
     canRetry.value = false;
     compactSoftKeyboardOpen.value = false;
   }
 });
+
+watch(
+  () => draft.value.feeExpression,
+  () => {
+    if (feeError.value) feeError.value = '';
+  },
+);
 
 watch(
   () => draft.value.editingId,
@@ -223,6 +238,10 @@ watch(
 function switchType(nextType: 'expense' | 'income' | 'transfer') {
   draft.value.type = nextType;
   errorMsg.value = '';
+  feeError.value = '';
+  if (nextType !== 'transfer') {
+    showFeeInput.value = false;
+  }
   canRetry.value = false;
   expandedParentId.value = null;
   pickDefaultAccountAndCategory(nextType);
@@ -348,14 +367,19 @@ async function handleSubmit(keepOpen = false) {
   }
 
   let feeFen = 0;
+  feeError.value = '';
   if (draft.value.type === 'transfer' && draft.value.feeExpression.trim()) {
-    try {
-      feeFen = evaluateExpressionToFen(draft.value.feeExpression, { allowZero: true });
-    } catch {
+    const feeRes = validateAmountExpression(draft.value.feeExpression, {
+      allowZero: true,
+      allowEmpty: true,
+    });
+    if (!feeRes.ok) {
       canRetry.value = false;
-      errorMsg.value = '手续费格式不正确';
+      feeError.value = feeRes.error;
+      errorMsg.value = `手续费：${feeRes.error}`;
       return;
     }
+    feeFen = feeRes.fen ?? 0;
   }
 
   if (!draft.value.accountId) {
@@ -485,6 +509,9 @@ const backdropDragOpacity = computed(() => {
 });
 
 function handleGlobalKeydown(e: KeyboardEvent) {
+  if (document.querySelector('[data-testid="amount-calculator-sheet"]')) {
+    return;
+  }
   const target = e.target as HTMLElement | null;
   const isTyping =
     target &&
@@ -505,20 +532,25 @@ function handleGlobalKeydown(e: KeyboardEvent) {
   }
 
   if (!isTyping) {
-    if (/^[0-9.]$/.test(e.key)) {
-      e.preventDefault();
-      draft.value.expression += e.key;
-      return;
-    }
-    if (['+', '-', '*', '/'].includes(e.key)) {
+    if (/^[0-9.]$/.test(e.key) || ['+', '-', '*', '/'].includes(e.key)) {
       e.preventDefault();
       const mapped = e.key === '*' ? '×' : e.key === '/' ? '÷' : e.key;
-      draft.value.expression += mapped;
+      const next = appendCalculatorToken(draft.value.expression, mapped, {
+        allowNegative: false,
+      });
+      if (next !== draft.value.expression) {
+        draft.value.expression = next;
+      }
       return;
     }
     if (e.key === 'Backspace') {
       e.preventDefault();
       draft.value.expression = draft.value.expression.slice(0, -1);
+      return;
+    }
+    if (e.key === 'Delete') {
+      e.preventDefault();
+      draft.value.expression = '';
       return;
     }
     if (e.key === 'Enter') {
@@ -842,7 +874,17 @@ onMounted(() => {
                 </div>
               </div>
               <div v-if="showFeeInput" class="space-y-1">
-                <UiInput v-model="draft.feeExpression" placeholder="转账手续费（元，默认 0）" />
+                <UiAmountInput
+                  v-model="draft.feeExpression"
+                  size="sm"
+                  placeholder="转账手续费（元，默认 0）"
+                  title="转账手续费"
+                  hint="手续费将从转出账户扣除，不计入常规支出统计"
+                  allow-zero
+                  allow-empty
+                  :error="feeError"
+                  test-id="quick-add-fee-input"
+                />
                 <p class="text-[11px] text-[var(--zest-fg-muted)]">
                   手续费将从转出账户扣除，不计入常规支出统计
                 </p>

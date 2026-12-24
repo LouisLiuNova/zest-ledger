@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import {
   buildCategoryTreeOptions,
-  evaluateExpressionToFen,
   fenToInputString,
   getCurrentYearMonth,
   getTodayBizDate,
   sortTopCategories,
+  validateAmountExpression,
 } from '@zest/shared';
 import {
   BellRing,
@@ -48,7 +48,9 @@ const budgetData = ref<{
 });
 
 const totalBudgetYuan = ref('');
+const totalBudgetError = ref('');
 const catBudgetDrafts = reactive<Record<string, string>>({});
+const catBudgetErrors = reactive<Record<string, string>>({});
 
 // 周期规则与执行记录
 interface RecurringRule {
@@ -83,6 +85,7 @@ const recurringRulesList = ref<RecurringRule[]>([]);
 const pendingExecutions = ref<RecurringExecution[]>([]);
 const ruleModalOpen = ref(false);
 const ruleFormError = ref('');
+const ruleAmountError = ref('');
 const deleteRuleTarget = ref<RecurringRule | null>(null);
 const deletingRule = ref(false);
 const ruleForm = reactive({
@@ -102,6 +105,7 @@ const ruleForm = reactive({
 const confirmModalOpen = ref(false);
 const confirmingExec = ref<RecurringExecution | null>(null);
 const confirmAmountYuan = ref('');
+const confirmAmountError = ref('');
 const confirmNote = ref('');
 
 const FREQUENCY_LABELS: Record<RecurringRule['frequency'], string> = {
@@ -140,7 +144,23 @@ const visibleCategoryBudgets = computed(() => {
   return prioritizedCategories.value.active;
 });
 
+function clearBudgetErrors() {
+  totalBudgetError.value = '';
+  for (const k of Object.keys(catBudgetErrors)) {
+    delete catBudgetErrors[k];
+  }
+}
+
+watch(totalBudgetYuan, () => {
+  if (totalBudgetError.value) totalBudgetError.value = '';
+});
+
+watch(confirmAmountYuan, () => {
+  if (confirmAmountError.value) confirmAmountError.value = '';
+});
+
 async function loadBudgets() {
+  clearBudgetErrors();
   const res = await api.get<typeof budgetData.value>('/api/v1/budgets', {
     month: selectedMonth.value,
   });
@@ -166,21 +186,40 @@ async function loadRecurring() {
 }
 
 async function saveBudgets() {
-  try {
-    const totalAmount = totalBudgetYuan.value.trim()
-      ? evaluateExpressionToFen(totalBudgetYuan.value, { allowZero: false })
-      : null;
-    const categoryBudgets = Object.entries(catBudgetDrafts)
-      .filter(([, val]) => val.trim() !== '')
-      .map(([categoryId, val]) => ({
-        categoryId,
-        amount: evaluateExpressionToFen(val, { allowZero: true }),
-      }))
-      .filter((x) => x.amount > 0);
+  clearBudgetErrors();
+  const totalRes = validateAmountExpression(totalBudgetYuan.value, {
+    allowZero: false,
+    allowEmpty: true,
+  });
+  if (!totalRes.ok) {
+    totalBudgetError.value = totalRes.error;
+    pushToast({ message: `月度总预算：${totalRes.error}`, variant: 'error' });
+    return;
+  }
 
+  const categoryBudgets: Array<{ categoryId: string; amount: number }> = [];
+  for (const [categoryId, val] of Object.entries(catBudgetDrafts)) {
+    if (!val.trim()) continue;
+    const catRes = validateAmountExpression(val, {
+      allowZero: false,
+      allowEmpty: true,
+    });
+    if (!catRes.ok) {
+      catBudgetErrors[categoryId] = catRes.error;
+      const catName =
+        topExpenseCategories.value.find((c) => c.id === categoryId)?.name ?? '分类';
+      pushToast({ message: `「${catName}」预算：${catRes.error}`, variant: 'error' });
+      return;
+    }
+    if (catRes.fen !== null) {
+      categoryBudgets.push({ categoryId, amount: catRes.fen });
+    }
+  }
+
+  try {
     await api.put('/api/v1/budgets', {
       yearMonth: budgetScope.value === 'default' ? 'default' : selectedMonth.value,
-      totalAmount,
+      totalAmount: totalRes.fen,
       categoryBudgets,
     });
     await loadBudgets();
@@ -224,11 +263,13 @@ watch(
   () => [ruleForm.name, ruleForm.amountYuan] as const,
   () => {
     if (ruleFormError.value) ruleFormError.value = '';
+    if (ruleAmountError.value) ruleAmountError.value = '';
   },
 );
 
 function openCreateRule() {
   ruleFormError.value = '';
+  ruleAmountError.value = '';
   ruleForm.name = '';
   ruleForm.type = 'expense';
   ruleForm.amountYuan = '';
@@ -247,19 +288,21 @@ function openCreateRule() {
 
 async function saveRecurringRule() {
   ruleFormError.value = '';
+  ruleAmountError.value = '';
   const name = ruleForm.name.trim();
   if (!name) {
     ruleFormError.value = '请输入规则名称';
     return;
   }
 
-  let amountFen = 0;
-  try {
-    amountFen = evaluateExpressionToFen(ruleForm.amountYuan);
-  } catch {
-    ruleFormError.value = '请输入大于 0 的有效金额';
+  const amountRes = validateAmountExpression(ruleForm.amountYuan);
+  if (!amountRes.ok || amountRes.fen === null) {
+    const errText = amountRes.ok ? '请输入有效金额' : amountRes.error;
+    ruleAmountError.value = errText;
+    ruleFormError.value = errText;
     return;
   }
+  const amountFen = amountRes.fen;
 
   if (!ruleForm.accountId) {
     ruleFormError.value = '请选择账户';
@@ -324,15 +367,22 @@ async function confirmDeleteRule() {
 function openConfirmModal(exec: RecurringExecution) {
   confirmingExec.value = exec;
   confirmAmountYuan.value = fenToInputString(exec.ruleAmount);
+  confirmAmountError.value = '';
   confirmNote.value = exec.ruleNote || exec.ruleName;
   confirmModalOpen.value = true;
 }
 
 async function confirmExecution() {
   if (!confirmingExec.value) return;
+  confirmAmountError.value = '';
+  const amountRes = validateAmountExpression(confirmAmountYuan.value);
+  if (!amountRes.ok || amountRes.fen === null) {
+    confirmAmountError.value = amountRes.ok ? '请输入有效金额' : amountRes.error;
+    return;
+  }
   try {
     await api.post(`/api/v1/recurring-executions/${confirmingExec.value.id}/confirm`, {
-      amount: evaluateExpressionToFen(confirmAmountYuan.value),
+      amount: amountRes.fen,
       note: confirmNote.value.trim(),
     });
     confirmModalOpen.value = false;
@@ -446,6 +496,8 @@ onMounted(async () => {
               placeholder="设置月度总预算（元，如 6000）"
               title="月度总预算"
               allow-empty
+              :error="totalBudgetError"
+              test-id="total-budget-input"
             />
             <UiButton size="sm" class="h-11 shrink-0" @click="saveBudgets">保存预算</UiButton>
           </div>
@@ -477,6 +529,9 @@ onMounted(async () => {
                 placeholder="分类月预算（元，留空不限）"
                 :title="`${cat.name} · 月度预算`"
                 allow-empty
+                :error="catBudgetErrors[cat.id]"
+                :test-id="`cat-budget-input-${cat.id}`"
+                @update:model-value="delete catBudgetErrors[cat.id]"
               />
             </div>
           </div>
@@ -606,6 +661,8 @@ onMounted(async () => {
               v-model="ruleForm.amountYuan"
               placeholder="0.00"
               title="周期账单金额"
+              :error="ruleAmountError"
+              test-id="recurring-amount-input"
             />
           </div>
         </div>
@@ -727,6 +784,8 @@ onMounted(async () => {
           v-model="confirmAmountYuan"
           placeholder="实际金额（元）"
           title="确认入账实际金额"
+          :error="confirmAmountError"
+          test-id="confirm-recurring-amount-input"
         />
         <UiInput v-model="confirmNote" placeholder="备注" />
         <div class="flex justify-end gap-2">

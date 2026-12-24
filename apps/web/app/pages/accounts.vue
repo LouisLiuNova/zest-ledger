@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { evaluateExpressionToFen, fenToInputString, type AccountType } from '@zest/shared';
+import {
+  fenToInputString,
+  validateAmountExpression,
+  type AccountType,
+} from '@zest/shared';
 import {
   Archive,
   ArrowLeftRight,
@@ -27,6 +31,11 @@ const loading = ref(true);
 const accountModalOpen = ref(false);
 const editingAccountId = ref<string | null>(null);
 const accountFormError = ref('');
+const accFieldErrors = reactive({
+  name: '',
+  initialBalance: '',
+  creditLimit: '',
+});
 const accForm = reactive({
   groupId: '',
   name: '',
@@ -124,15 +133,37 @@ watch(
 watch(
   () => accForm.name,
   () => {
-    if (accountFormError.value && accForm.name.trim()) {
-      accountFormError.value = '';
-    }
+    if (accFieldErrors.name && accForm.name.trim()) accFieldErrors.name = '';
+    if (accountFormError.value && accForm.name.trim()) accountFormError.value = '';
   },
 );
 
+watch(
+  () => accForm.initialBalanceYuan,
+  () => {
+    if (accFieldErrors.initialBalance) accFieldErrors.initialBalance = '';
+    if (accountFormError.value) accountFormError.value = '';
+  },
+);
+
+watch(
+  () => accForm.creditLimitYuan,
+  () => {
+    if (accFieldErrors.creditLimit) accFieldErrors.creditLimit = '';
+    if (accountFormError.value) accountFormError.value = '';
+  },
+);
+
+function resetAccountFieldErrors() {
+  accountFormError.value = '';
+  accFieldErrors.name = '';
+  accFieldErrors.initialBalance = '';
+  accFieldErrors.creditLimit = '';
+}
+
 function openCreateModal() {
   editingAccountId.value = null;
-  accountFormError.value = '';
+  resetAccountFieldErrors();
   const assetGroup = accountGroups.value.find((g) => g.kind === 'asset');
   accForm.groupId = assetGroup?.id ?? accountGroups.value[0]?.id ?? '';
   accForm.name = '';
@@ -149,12 +180,13 @@ function openCreateModal() {
 
 function openEditModal(acc: AccountItem) {
   editingAccountId.value = acc.id;
-  accountFormError.value = '';
+  resetAccountFieldErrors();
   accForm.groupId = acc.groupId;
   accForm.name = acc.name;
   accForm.accountType = acc.accountType;
   accForm.initialBalanceYuan = fenToInputString(acc.initialBalance);
-  accForm.creditLimitYuan = acc.creditLimit ? fenToInputString(acc.creditLimit) : '';
+  accForm.creditLimitYuan =
+    acc.creditLimit !== null && acc.creditLimit > 0 ? fenToInputString(acc.creditLimit) : '';
   accForm.statementDay = acc.statementDay ? String(acc.statementDay) : '';
   accForm.dueDay = acc.dueDay ? String(acc.dueDay) : '';
   accForm.includeInNetWorth = acc.includeInNetWorth;
@@ -168,34 +200,69 @@ const DAY_OF_MONTH_OPTIONS = [
   ...Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: `${i + 1} 日` })),
 ];
 
+const adjustValidation = computed(() =>
+  validateAmountExpression(targetBalanceYuan.value, {
+    allowZero: true,
+    allowNegative: true,
+    allowEmpty: false,
+  }),
+);
+
+const adjustError = computed(() => {
+  if (!targetBalanceYuan.value.trim()) return '';
+  return adjustValidation.value.ok ? '' : adjustValidation.value.error;
+});
+
 const adjustDeltaPreview = computed(() => {
   if (!adjustingAccount.value) return null;
-  const raw = targetBalanceYuan.value.trim();
-  if (!raw) return null;
-  try {
-    const targetFen = evaluateExpressionToFen(raw, { allowZero: true, allowNegative: true });
-    return targetFen - adjustingAccount.value.currentBalance;
-  } catch {
-    return null;
-  }
+  if (!adjustValidation.value.ok || adjustValidation.value.fen === null) return null;
+  return adjustValidation.value.fen - adjustingAccount.value.currentBalance;
 });
 
 async function saveAccount() {
-  accountFormError.value = '';
+  resetAccountFieldErrors();
   if (!accForm.name.trim()) {
+    accFieldErrors.name = '请输入账户名称';
     accountFormError.value = '请输入账户名称';
     return;
   }
+
+  let initialBalanceFen = 0;
+  if (!editingAccountId.value) {
+    const initRes = validateAmountExpression(accForm.initialBalanceYuan, {
+      allowZero: true,
+      allowNegative: true,
+      allowEmpty: true,
+    });
+    if (!initRes.ok) {
+      accFieldErrors.initialBalance = initRes.error;
+      return;
+    }
+    initialBalanceFen = initRes.fen ?? 0;
+  }
+
+  const isCredit = accForm.accountType === 'credit';
+  let creditLimitFen: number | null = null;
+  if (isCredit) {
+    const limitRes = validateAmountExpression(accForm.creditLimitYuan, {
+      allowZero: false,
+      allowEmpty: true,
+    });
+    if (!limitRes.ok) {
+      accFieldErrors.creditLimit = limitRes.error;
+      return;
+    }
+    creditLimitFen = limitRes.fen;
+  }
+
   try {
     const payload = {
       groupId: accForm.groupId,
       name: accForm.name.trim(),
       accountType: accForm.accountType,
-      creditLimit: accForm.creditLimitYuan.trim()
-        ? evaluateExpressionToFen(accForm.creditLimitYuan, { allowZero: true })
-        : null,
-      statementDay: accForm.statementDay.trim() ? Number(accForm.statementDay) : null,
-      dueDay: accForm.dueDay.trim() ? Number(accForm.dueDay) : null,
+      creditLimit: isCredit ? creditLimitFen : null,
+      statementDay: isCredit && accForm.statementDay.trim() ? Number(accForm.statementDay) : null,
+      dueDay: isCredit && accForm.dueDay.trim() ? Number(accForm.dueDay) : null,
       includeInNetWorth: accForm.includeInNetWorth,
       color: accForm.color,
       cardGradient: accForm.cardGradient,
@@ -207,12 +274,7 @@ async function saveAccount() {
     } else {
       await api.post('/api/v1/accounts', {
         ...payload,
-        initialBalance: accForm.initialBalanceYuan.trim()
-          ? evaluateExpressionToFen(accForm.initialBalanceYuan, {
-              allowZero: true,
-              allowNegative: true,
-            })
-          : 0,
+        initialBalance: initialBalanceFen,
       });
       pushToast({ message: '新账户已创建', variant: 'success' });
     }
@@ -237,12 +299,17 @@ function openAdjustModal(acc: AccountItem) {
 }
 
 async function submitAdjustBalance() {
-  if (!adjustingAccount.value || adjustDeltaPreview.value === 0) return;
-  try {
-    const targetBalance = evaluateExpressionToFen(targetBalanceYuan.value, {
-      allowZero: true,
-      allowNegative: true,
+  if (!adjustingAccount.value) return;
+  if (!adjustValidation.value.ok || adjustValidation.value.fen === null) {
+    pushToast({
+      message: adjustValidation.value.ok ? '请输入目标余额' : adjustValidation.value.error,
+      variant: 'error',
     });
+    return;
+  }
+  if (adjustDeltaPreview.value === 0) return;
+  try {
+    const targetBalance = adjustValidation.value.fen;
     await api.post(`/api/v1/accounts/${adjustingAccount.value.id}/adjust-balance`, {
       targetBalance,
       note: adjustNote.value.trim() || '余额调整',
@@ -565,6 +632,8 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
             allow-negative
             allow-zero
             allow-empty
+            :error="accFieldErrors.initialBalance"
+            test-id="account-initial-balance-input"
           />
           <p class="text-[11px] text-[var(--zest-fg-muted)]">
             如为负债或待还欠款，请填写负数（例：-1200）
@@ -578,8 +647,9 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
               v-model="accForm.creditLimitYuan"
               placeholder="30000"
               title="信用额度"
-              allow-zero
               allow-empty
+              :error="accFieldErrors.creditLimit"
+              test-id="account-credit-limit-input"
             />
           </div>
           <div class="space-y-1">
@@ -650,6 +720,7 @@ function triggerRepayCreditCard(creditAcc: AccountItem) {
             :hint="`当前账面余额：${displayAmount(adjustingAccount.currentBalance)}（支持加减算式与负数）`"
             allow-negative
             allow-zero
+            :error="adjustError"
             test-id="adjust-balance-input"
           />
           <div

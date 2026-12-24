@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { buildCategoryTreeOptions, evaluateExpressionToFen, fenToInputString } from '@zest/shared';
+import {
+  buildCategoryTreeOptions,
+  fenToInputString,
+  validateAmountExpression,
+} from '@zest/shared';
 import type { TemplateItem } from '~/composables/useLedgerData';
 import { Pencil, Plus, Trash2, Zap } from 'lucide-vue-next';
 
@@ -11,6 +15,7 @@ const { accounts, categories, templates, loadTemplates } = useLedgerData();
 const tplModalOpen = ref(false);
 const editingTplId = ref<string | null>(null);
 const tplFormError = ref('');
+const tplAmountError = ref('');
 const deleteTemplateTarget = ref<TemplateItem | null>(null);
 const deletingTemplate = ref(false);
 const tplForm = reactive({
@@ -61,6 +66,14 @@ watch(
   },
 );
 
+watch(
+  () => tplForm.amountYuan,
+  () => {
+    if (tplAmountError.value) tplAmountError.value = '';
+    if (tplFormError.value) tplFormError.value = '';
+  },
+);
+
 const TYPE_LABELS: Record<string, string> = {
   expense: '支出',
   income: '收入',
@@ -70,6 +83,7 @@ const TYPE_LABELS: Record<string, string> = {
 function openCreateTemplate() {
   editingTplId.value = null;
   tplFormError.value = '';
+  tplAmountError.value = '';
   tplForm.name = '';
   tplForm.type = 'expense';
   tplForm.amountYuan = '';
@@ -86,6 +100,7 @@ function openCreateTemplate() {
 function openEditTemplate(tpl: TemplateItem) {
   editingTplId.value = tpl.id;
   tplFormError.value = '';
+  tplAmountError.value = '';
   tplForm.name = tpl.name;
   tplForm.type = tpl.type;
   tplForm.amountYuan = tpl.amount ? fenToInputString(tpl.amount) : '';
@@ -98,16 +113,23 @@ function openEditTemplate(tpl: TemplateItem) {
 
 async function saveTemplate() {
   tplFormError.value = '';
+  tplAmountError.value = '';
   const name = tplForm.name.trim();
   if (!name) {
     tplFormError.value = '请输入模板名称';
+    return;
+  }
+  const amountRes = validateAmountExpression(tplForm.amountYuan, { allowEmpty: true });
+  if (!amountRes.ok) {
+    tplAmountError.value = amountRes.error;
+    tplFormError.value = amountRes.error;
     return;
   }
   try {
     const payload = {
       name,
       type: tplForm.type,
-      amount: tplForm.amountYuan.trim() ? evaluateExpressionToFen(tplForm.amountYuan) : null,
+      amount: amountRes.fen,
       accountId: tplForm.accountId || null,
       targetAccountId: tplForm.type === 'transfer' ? tplForm.targetAccountId || null : null,
       categoryId: tplForm.type === 'transfer' ? null : tplForm.categoryId || null,
@@ -223,6 +245,8 @@ async function confirmDeleteTemplate() {
               placeholder="留空则手填"
               title="模板预设金额"
               allow-empty
+              :error="tplAmountError"
+              test-id="template-amount-input"
             />
           </div>
         </div>
